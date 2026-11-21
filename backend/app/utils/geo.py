@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 
 def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -48,11 +48,21 @@ def midpoint(lat1: float, lon1: float, lat2: float, lon2: float) -> Tuple[float,
     return math.degrees(phi3), (math.degrees(lambda3) + 540) % 360 - 180
 
 
+def calculate_bearing(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Calculate the forward compass bearing from point 1 to point 2 in degrees [0, 360)."""
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    delta_lambda = math.radians(lon2 - lon1)
+
+    y = math.sin(delta_lambda) * math.cos(phi2)
+    x = math.cos(phi1) * math.sin(phi2) - math.sin(phi1) * math.cos(phi2) * math.cos(delta_lambda)
+
+    initial_bearing = math.degrees(math.atan2(y, x))
+    return (initial_bearing + 360.0) % 360.0
+
+
 def decode_polyline(polyline_str: str) -> List[Tuple[float, float]]:
-    """Decode an encoded polyline string into a list of (lat, lng) tuples.
-    
-    Standard Google Polyline Algorithm format.
-    """
+    """Decode an encoded polyline string into a list of (lat, lng) tuples."""
     coordinates = []
     index = 0
     lat = 0
@@ -118,9 +128,9 @@ def encode_polyline(points: List[Tuple[float, float]]) -> str:
 def compute_route_overlap_ratio(
     route_a_points: List[Tuple[float, float]],
     route_b_points: List[Tuple[float, float]],
-    buffer_km: float = 0.35,
+    buffer_km: float = 0.40,
 ) -> float:
-    """Approximate the route overlap ratio between two polylines in Python.
+    """Calculate the physical route overlap ratio between two polylines.
     
     Samples points along Route A and tests whether they lie within `buffer_km` of Route B.
     Returns a float between 0.0 and 1.0.
@@ -128,12 +138,10 @@ def compute_route_overlap_ratio(
     if not route_a_points or not route_b_points:
         return 0.0
 
-    # Sample route_a up to 50 points
-    step_a = max(1, len(route_a_points) // 50)
+    step_a = max(1, len(route_a_points) // 40)
     samples_a = route_a_points[::step_a]
 
-    # Sample route_b for distance checks
-    step_b = max(1, len(route_b_points) // 50)
+    step_b = max(1, len(route_b_points) // 40)
     samples_b = route_b_points[::step_b]
 
     matched_points = 0
@@ -152,12 +160,115 @@ def estimate_detour_minutes(
     pickup_dist_km: float,
     destination_dist_km: float,
     average_speed_kmh: float = 25.0,
-    stop_delay_minutes: float = 3.0,
+    stop_delay_minutes: float = 2.5,
 ) -> float:
     """Estimate total detour time in minutes for picking up and dropping off an additional passenger.
     
-    Assumes Pune intra-city average speed of 25 km/h + pickup overhead.
+    Assumes Pune intra-city average corridor speed of 25 km/h + pickup transition overhead.
     """
     total_detour_km = pickup_dist_km + destination_dist_km
     driving_minutes = (total_detour_km / average_speed_kmh) * 60.0
-    return driving_minutes + stop_delay_minutes
+    return round(driving_minutes + stop_delay_minutes, 1)
+
+
+# ── Canonical Pune Pilot Commute Corridors ───────────────────────────────────────
+
+PUNE_CANONICAL_CORRIDORS: Dict[str, Dict[str, Any]] = {
+    "WAKAD_HINJEWADI": {
+        "name": "Wakad – Hinjewadi IT Park Corridor",
+        "origin_center": (18.5995, 73.7640),      # Wakad Chowk / Datta Mandir
+        "dest_center": (18.5865, 73.7250),        # Hinjewadi Ph 1 & 2 centroid
+        "primary_bearing": 245.0,
+        "tolerance_km": 3.0,
+    },
+    "BANER_HINJEWADI": {
+        "name": "Baner – Hinjewadi Corridor",
+        "origin_center": (18.5590, 73.7780),      # Baner High Street
+        "dest_center": (18.5865, 73.7250),        # Hinjewadi IT Park
+        "primary_bearing": 305.0,
+        "tolerance_km": 3.5,
+    },
+    "VIMAN_KHARADI": {
+        "name": "Viman Nagar – Kharadi EON Corridor",
+        "origin_center": (18.5670, 73.9140),      # Viman Nagar Phoenix
+        "dest_center": (18.5520, 73.9510),        # Kharadi EON Free Zone
+        "primary_bearing": 115.0,
+        "tolerance_km": 3.0,
+    },
+    "KOTHRUD_SHIVAJINAGAR": {
+        "name": "Kothrud – Shivajinagar / University Corridor",
+        "origin_center": (18.5074, 73.8077),      # Kothrud Stand
+        "dest_center": (18.5314, 73.8446),        # Shivajinagar / COEP
+        "primary_bearing": 55.0,
+        "tolerance_km": 3.0,
+    },
+}
+
+
+def assign_corridor_cluster(
+    pickup_lat: float,
+    pickup_lng: float,
+    dest_lat: float,
+    dest_lng: float,
+) -> Dict[str, Any]:
+    """Identify which canonical Pune commute corridor a journey belongs to."""
+    best_corridor = None
+    min_dist_sum = float("inf")
+
+    journey_bearing = calculate_bearing(pickup_lat, pickup_lng, dest_lat, dest_lng)
+
+    for cid, cinfo in PUNE_CANONICAL_CORRIDORS.items():
+        d_orig = haversine(pickup_lat, pickup_lng, cinfo["origin_center"][0], cinfo["origin_center"][1])
+        d_dest = haversine(dest_lat, dest_lng, cinfo["dest_center"][0], cinfo["dest_center"][1])
+        total_d = d_orig + d_dest
+
+        # Check if bearing is roughly aligned (within 60 degrees)
+        bearing_diff = abs(journey_bearing - cinfo["primary_bearing"])
+        bearing_diff = min(bearing_diff, 360 - bearing_diff)
+
+        if total_d <= cinfo["tolerance_km"] * 2 and bearing_diff <= 75:
+            if total_d < min_dist_sum:
+                min_dist_sum = total_d
+                best_corridor = {
+                    "corridor_id": cid,
+                    "name": cinfo["name"],
+                    "origin_distance_km": round(d_orig, 2),
+                    "dest_distance_km": round(d_dest, 2),
+                    "bearing_deg": round(journey_bearing, 1),
+                }
+
+    if not best_corridor:
+        # Custom / unclassified urban corridor
+        best_corridor = {
+            "corridor_id": "CUSTOM_PUNE",
+            "name": f"Custom Corridor ({journey_bearing:.0f}° bearing)",
+            "origin_distance_km": 0.0,
+            "dest_distance_km": 0.0,
+            "bearing_deg": round(journey_bearing, 1),
+        }
+
+    return best_corridor
+
+
+def is_reverse_commute_pair(
+    pickup_a_lat: float, pickup_a_lng: float,
+    dest_a_lat: float, dest_a_lng: float,
+    pickup_b_lat: float, pickup_b_lng: float,
+    dest_b_lat: float, dest_b_lng: float,
+    max_proximity_km: float = 2.0,
+) -> Tuple[bool, float, float]:
+    """Check if Journey B is the return / reverse leg of Journey A.
+    
+    Reverse condition:
+        Pickup of B is close to Destination of A (B_start ~ A_end) AND
+        Destination of B is close to Pickup of A (B_end ~ A_start).
+    
+    Returns (is_reverse, start_to_end_distance_km, end_to_start_distance_km).
+    """
+    d_a_end_to_b_start = haversine(dest_a_lat, dest_a_lng, pickup_b_lat, pickup_b_lng)
+    d_b_end_to_a_start = haversine(dest_b_lat, dest_b_lng, pickup_a_lat, pickup_a_lng)
+
+    is_reverse = (
+        d_a_end_to_b_start <= max_proximity_km and d_b_end_to_a_start <= max_proximity_km
+    )
+    return is_reverse, round(d_a_end_to_b_start, 2), round(d_b_end_to_a_start, 2)

@@ -101,8 +101,8 @@ class ApiService {
   }
 
   // Matches
-  async discoverMatches(journeyId: string): Promise<MatchResult[]> {
-    return this.request<MatchResult[]>(`/matches/discover`, {
+  async discoverMatches(journeyId: string, rankBy: 'savings' | 'score' | 'detour' = 'savings'): Promise<MatchResult[]> {
+    return this.request<MatchResult[]>(`/matches/discover?rank_by=${rankBy}`, {
       method: 'POST',
       body: JSON.stringify({ journey_id: journeyId }),
     });
@@ -110,6 +110,18 @@ class ApiService {
 
   async getMatch(id: string): Promise<MatchResult> {
     return this.request<MatchResult>(`/matches/${id}`);
+  }
+
+  async getMatchExplainability(id: string): Promise<any> {
+    return this.request<any>(`/matches/${id}/explain`);
+  }
+
+  async getReverseMatches(journeyId: string): Promise<any[]> {
+    return this.request<any[]>(`/matches/reverse/${journeyId}`);
+  }
+
+  async getCorridorClusters(): Promise<any> {
+    return this.request<any>(`/matches/corridors/clusters`);
   }
 
   // Groups

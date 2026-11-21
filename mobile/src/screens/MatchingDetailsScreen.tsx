@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
@@ -7,11 +7,13 @@ import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { RoutePreview } from '../components/RoutePreview';
 import { useRideStore } from '../store/useRideStore';
+import { api } from '../services/api';
 
 export const MatchingDetailsScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
   const { selectedMatch, formGroupFromMatch } = useRideStore();
   const [loading, setLoading] = useState(false);
+  const [explainData, setExplainData] = useState<any>(null);
 
   const match = selectedMatch || {
     id: 'demo_match',
@@ -32,6 +34,20 @@ export const MatchingDetailsScreen = ({ navigation }: any) => {
     counterpart_verified: true,
   };
 
+  useEffect(() => {
+    if (match?.id && match.id !== 'demo_match') {
+      api.getMatchExplainability(match.id)
+        .then(data => {
+          if (data && data.factors) {
+            setExplainData(data);
+          }
+        })
+        .catch(() => {
+          // Fallback gracefully to default match data
+        });
+    }
+  }, [match?.id]);
+
   const handleCoordinate = async () => {
     setLoading(true);
     try {
@@ -44,35 +60,41 @@ export const MatchingDetailsScreen = ({ navigation }: any) => {
     }
   };
 
+  const pickupScore = explainData?.factors?.pickup_proximity?.score ?? match.score_pickup;
+  const destScore = explainData?.factors?.destination_proximity?.score ?? match.score_destination;
+  const routeScore = explainData?.factors?.route_overlap?.score ?? match.score_route;
+  const timeScore = explainData?.factors?.departure_time?.score ?? match.score_time;
+  const savingsScore = explainData?.factors?.savings?.score ?? match.score_savings;
+
   const FACTORS = [
     {
       name: 'Route Overlap (25%)',
-      score: match.score_route,
-      detail: `${match.shared_distance_km} km shared path along Hinjewadi corridor`,
+      score: routeScore,
+      detail: explainData?.factors?.route_overlap?.explanation || `${match.shared_distance_km} km shared path along Hinjewadi corridor`,
       color: colors.primary,
     },
     {
       name: 'Pickup Proximity (20%)',
-      score: match.score_pickup,
-      detail: `${match.pickup_distance_km} km walking distance from your spot`,
+      score: pickupScore,
+      detail: explainData?.factors?.pickup_proximity?.explanation || `${match.pickup_distance_km} km walking distance from your spot`,
       color: colors.success,
     },
     {
       name: 'Destination Proximity (20%)',
-      score: match.score_destination,
-      detail: `${match.destination_distance_km} km from destination gate`,
+      score: destScore,
+      detail: explainData?.factors?.destination_proximity?.explanation || `${match.destination_distance_km} km from destination gate`,
       color: colors.accent,
     },
     {
       name: 'Departure Time (15%)',
-      score: match.score_time,
-      detail: `${match.time_gap_minutes} min departure tolerance gap`,
+      score: timeScore,
+      detail: explainData?.factors?.departure_time?.explanation || `${match.time_gap_minutes} min departure tolerance gap`,
       color: colors.warning,
     },
     {
       name: 'Estimated Savings (20%)',
-      score: match.score_savings,
-      detail: '50% fare reduction vs solo cab booking',
+      score: savingsScore,
+      detail: explainData?.factors?.savings?.explanation || '50% fare reduction vs solo cab booking',
       color: colors.success,
     },
   ];
@@ -107,8 +129,13 @@ export const MatchingDetailsScreen = ({ navigation }: any) => {
 
           {/* Explainability Plain-Language Points */}
           <View style={[styles.explainBox, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
+            {explainData?.summary ? (
+              <Text style={[styles.explainLine, { color: colors.textPrimary, fontWeight: '600' }]}>
+                {explainData.summary}
+              </Text>
+            ) : null}
             <Text style={[styles.explainLine, { color: colors.textPrimary }]}>
-              • <Text style={{ fontWeight: '700' }}>90% route overlap</Text> along Wakad–Hinjewadi IT corridor.
+              • <Text style={{ fontWeight: '700' }}>{Math.round(routeScore)}% route overlap</Text> along Pune IT corridor.
             </Text>
             <Text style={[styles.explainLine, { color: colors.textPrimary }]}>
               • Only <Text style={{ fontWeight: '700' }}>+{match.estimated_detour_minutes} minutes</Text> detour to coordinate.
@@ -116,6 +143,11 @@ export const MatchingDetailsScreen = ({ navigation }: any) => {
             <Text style={[styles.explainLine, { color: colors.textPrimary }]}>
               • Departures aligned within <Text style={{ fontWeight: '700' }}>{match.time_gap_minutes} minutes</Text> of each other.
             </Text>
+            {explainData?.fare_breakdown ? (
+              <Text style={[styles.explainLine, { color: colors.success, marginTop: 4 }]}>
+                • Exact fair split: ₹{explainData.fare_breakdown.passenger_a_contribution_inr} + ₹{explainData.fare_breakdown.passenger_b_contribution_inr} = ₹{explainData.fare_breakdown.shared_total_fare_inr} total
+              </Text>
+            ) : null}
           </View>
         </Card>
 

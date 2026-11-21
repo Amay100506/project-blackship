@@ -54,6 +54,13 @@ class Settings(BaseSettings):
     MAX_TIME_GAP_MINUTES: float = 20.0
     MIN_ROUTE_OVERLAP_PCT: float = 30.0
 
+    # ── Algorithm Weights (M = 0.20P + 0.20D + 0.25R + 0.15T + 0.20S) ─────────
+    WEIGHT_PICKUP: float = 0.20
+    WEIGHT_DESTINATION: float = 0.20
+    WEIGHT_ROUTE_OVERLAP: float = 0.25
+    WEIGHT_TIME_COMPATIBILITY: float = 0.15
+    WEIGHT_SAVINGS: float = 0.20
+
     # ── Fare ───────────────────────────────────────────────────────────────────
     BASE_FARE_INR: float = 25.0
     PER_KM_RATE_INR: float = 12.0
