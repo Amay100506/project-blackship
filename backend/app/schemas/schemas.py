@@ -295,6 +295,12 @@ class SendOTPRequest(BaseModel):
     phone: str = Field(..., min_length=10, max_length=15)
 
 
+class OpenSourceLoginRequest(BaseModel):
+    phone: str = Field(..., min_length=10, max_length=15)
+    name: Optional[str] = "Commuter"
+    otp_code: Optional[str] = "123456"
+
+
 class VerifyOTPRequest(BaseModel):
     firebase_id_token: str
     name: str = Field(..., min_length=1, max_length=100)

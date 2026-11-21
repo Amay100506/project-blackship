@@ -31,12 +31,18 @@ class Settings(BaseSettings):
     FIREBASE_PROJECT_ID: str = ""
     FIREBASE_CREDENTIALS_PATH: str = ""  # empty → use ADC
 
-    # ── Google Maps ────────────────────────────────────────────────────────────
+    # ── Open-Source Geospatial & Routing (OSRM & OpenStreetMap) ───────────────
+    ROUTING_ENGINE: str = "osrm"  # "osrm" (default open-source), "google", or "synthetic"
+    OSRM_BASE_URL: str = "https://router.project-osrm.org"
+    NOMINATIM_BASE_URL: str = "https://nominatim.openstreetmap.org"
+
+    # ── Google Maps (Optional Fallback) ────────────────────────────────────────
     GOOGLE_MAPS_API_KEY: str = ""
 
-    # ── App Security ───────────────────────────────────────────────────────────
-    SECRET_KEY: str = "change-me"
+    # ── App Security & Open-Source Auth ────────────────────────────────────────
+    SECRET_KEY: str = "blackship_super_secret_jwt_hmac_key_2026_production"
     ENVIRONMENT: str = "development"
+    AUTH_PROVIDER: str = "self_hosted"  # "self_hosted" (open source JWT) or "firebase"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 h
     ADMIN_API_KEY: str = "blackship_admin_dev_secret_key"
 

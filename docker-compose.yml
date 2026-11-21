@@ -93,6 +93,21 @@ services:
       - blackship_net
 
   # ──────────────────────────────────────────────────────────────────────────
+  # OSRM (Open Source Routing Machine - 100% Open-Source Routing Engine)
+  # ──────────────────────────────────────────────────────────────────────────
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    container_name: blackship_osrm
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld /data/india-latest.osrm
+    ports:
+      - "5000:5000"
+    volumes:
+      - osrm_data:/data
+    networks:
+      - blackship_net
+
+  # ──────────────────────────────────────────────────────────────────────────
   # Nginx reverse proxy
   # ──────────────────────────────────────────────────────────────────────────
   nginx:
@@ -115,6 +130,8 @@ volumes:
   postgres_data:
     driver: local
   redis_data:
+    driver: local
+  osrm_data:
     driver: local
 
 # ────────────────────────────────────────────────────────────────────────────

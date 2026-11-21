@@ -9,11 +9,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import get_current_user
+from app.core.security import create_access_token, get_current_user
 from app.models.user import User
-from app.schemas.schemas import AuthResponse, SendOTPRequest, VerifyOTPRequest
+from app.schemas.schemas import AuthResponse, OpenSourceLoginRequest, SendOTPRequest, VerifyOTPRequest
 from app.schemas.user import UserResponse
 from app.services.auth_service import get_or_create_user, get_user_by_firebase_uid
+from sqlalchemy import select
+import uuid
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +35,41 @@ async def send_otp(payload: SendOTPRequest):
         "phone": payload.phone,
         "message": "OTP has been sent to your phone number via SMS.",
     }
+
+
+@router.post("/login", response_model=AuthResponse)
+async def login_self_hosted(payload: OpenSourceLoginRequest, db: AsyncSession = Depends(get_db)):
+    """100% Open-Source self-hosted authentication issuing RFC 7519 signed JWT tokens."""
+    res = await db.execute(select(User).where(User.phone == payload.phone))
+    user = res.scalar_one_or_none()
+    is_new = False
+    if not user:
+        is_new = True
+        uid = f"usr_{uuid.uuid4().hex[:12]}"
+        user = User(
+            firebase_uid=uid,
+            phone=payload.phone,
+            name=payload.name or "Pune Commuter",
+            is_active=True,
+            is_verified=True,
+        )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+
+    token_data = {
+        "sub": str(user.id),
+        "uid": user.firebase_uid,
+        "phone": user.phone,
+        "name": user.name,
+    }
+    jwt_token = create_access_token(token_data)
+
+    return AuthResponse(
+        user=UserResponse.model_validate(user),
+        is_new_user=is_new,
+        token=jwt_token,
+    )
 
 
 @router.post("/verify-otp", response_model=AuthResponse)

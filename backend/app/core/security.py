@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
 import logging
+import time
+from datetime import timedelta
 from typing import Optional
 
 try:
@@ -27,6 +33,64 @@ bearer_scheme = HTTPBearer(auto_error=False)
 admin_key_header = APIKeyHeader(name="X-Admin-Key", auto_error=False)
 
 
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    """Generate an RFC 7519 open-source signed JWT token using native HMAC-SHA256."""
+    settings = get_settings()
+    to_encode = data.copy()
+    now_ts = int(time.time())
+    expire_ts = now_ts + int(
+        expires_delta.total_seconds()
+        if expires_delta
+        else settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    )
+    to_encode.update({"iat": now_ts, "exp": expire_ts})
+
+    header = {"alg": "HS256", "typ": "JWT"}
+    header_b64 = base64.urlsafe_b64encode(json.dumps(header).encode()).decode().rstrip("=")
+    payload_b64 = base64.urlsafe_b64encode(json.dumps(to_encode).encode()).decode().rstrip("=")
+    signing_input = f"{header_b64}.{payload_b64}".encode()
+    signature = hmac.new(settings.SECRET_KEY.encode(), signing_input, hashlib.sha256).digest()
+    sig_b64 = base64.urlsafe_b64encode(signature).decode().rstrip("=")
+    return f"{header_b64}.{payload_b64}.{sig_b64}"
+
+
+def decode_access_token(token: str) -> dict:
+    """Decode and verify an RFC 7519 open-source signed JWT token."""
+    settings = get_settings()
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise ValueError("Invalid JWT token structure")
+    header_b64, payload_b64, sig_b64 = parts
+
+    signing_input = f"{header_b64}.{payload_b64}".encode()
+    expected_sig = hmac.new(settings.SECRET_KEY.encode(), signing_input, hashlib.sha256).digest()
+
+    rem = len(sig_b64) % 4
+    padded_sig = sig_b64 + ("=" * (4 - rem) if rem else "")
+    try:
+        actual_sig = base64.urlsafe_b64decode(padded_sig)
+    except Exception as exc:
+        raise ValueError("Invalid JWT signature encoding") from exc
+
+    if not hmac.compare_digest(expected_sig, actual_sig):
+        raise ValueError("JWT cryptographic signature mismatch")
+
+    rem_p = len(payload_b64) % 4
+    padded_payload = payload_b64 + ("=" * (4 - rem_p) if rem_p else "")
+    payload_data = json.loads(base64.urlsafe_b64decode(padded_payload).decode())
+
+    if "exp" in payload_data and payload_data["exp"] < int(time.time()):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session token has expired. Please sign in again.",
+        )
+
+    # Standardize claim mappings
+    if "sub" in payload_data and "uid" not in payload_data:
+        payload_data["uid"] = payload_data["sub"]
+    return payload_data
+
+
 def init_firebase() -> None:
     """Initialise Firebase Admin SDK (idempotent)."""
     global _firebase_app
@@ -48,11 +112,20 @@ def init_firebase() -> None:
 
 
 def verify_firebase_token(id_token: str) -> dict:
-    """Verify a Firebase ID token and return the decoded claims dict.
+    """Verify an auth token (supports native open-source JWT and Firebase tokens).
 
     In development/test mode only, tokens starting with 'dev_' return mock claims for local testing.
     In production, dev tokens are strictly rejected.
     """
+    # 1. Check for native Open-Source RFC 7519 JWT token
+    if id_token.count(".") == 2 and not id_token.startswith("dev_"):
+        try:
+            return decode_access_token(id_token)
+        except HTTPException:
+            raise
+        except Exception:
+            pass  # Fall through to Firebase verification
+
     settings = get_settings()
     is_non_prod = settings.ENVIRONMENT in ("development", "test") or settings.DEBUG
 

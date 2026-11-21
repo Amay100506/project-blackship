@@ -157,6 +157,13 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           WAKAD - HINJEWADI • <Text style={{ color: colors.success }}>142 Commuters Active</Text>
         </Text>
       </View>
+
+      {/* Open-Source Attribution */}
+      <View style={styles.osmAttribution}>
+        <Text style={[styles.osmText, { color: colors.textMuted }]}>
+          © OpenStreetMap • OSRM Routing
+        </Text>
+      </View>
     </View>
   );
 };
@@ -321,5 +328,16 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.5,
+  },
+  osmAttribution: {
+    position: 'absolute',
+    bottom: 4,
+    right: 8,
+    zIndex: 25,
+  },
+  osmText: {
+    fontSize: 9,
+    fontWeight: '600',
+    opacity: 0.75,
   },
 });
