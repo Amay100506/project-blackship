@@ -5,6 +5,7 @@ from __future__ import annotations
 import enum
 import uuid
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, func
 from sqlalchemy.dialects.postgresql import UUID
@@ -90,3 +91,4 @@ class RideMember(Base):
 
     group: Mapped["RideGroup"] = relationship("RideGroup", back_populates="members")
     user: Mapped["app.models.user.User"] = relationship("User")  # type: ignore[name-defined]
+    journey: Mapped[Optional["app.models.journey.Journey"]] = relationship("Journey")  # type: ignore[name-defined]

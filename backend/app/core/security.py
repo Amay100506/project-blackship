@@ -53,13 +53,14 @@ def verify_firebase_token(id_token: str) -> dict:
     """
     settings = get_settings()
     if id_token.startswith("dev_") or settings.ENVIRONMENT == "development":
-        # Extract uid if dev_token_<uid> or use default
+        import hashlib
         uid = id_token.replace("dev_token_", "") if id_token.startswith("dev_token_") else (id_token if id_token.startswith("dev_") else "dev_user_pune")
+        suffix = int(hashlib.md5(uid.encode()).hexdigest(), 16) % 900000000 + 100000000
         return {
             "uid": uid,
-            "phone_number": "+919876543210",
+            "phone_number": f"+919{suffix}",
             "name": "Pune Commuter",
-            "email": "rider@pune.test",
+            "email": f"{uid}@blackship.in",
         }
 
     try:

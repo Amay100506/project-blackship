@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.models.spatial_types import PointGeography
 
 
 class LocationUpdate(Base):
@@ -29,8 +30,8 @@ class LocationUpdate(Base):
     )
     lat: Mapped[float] = mapped_column(Float, nullable=False)
     lng: Mapped[float] = mapped_column(Float, nullable=False)
-    location_point: Mapped[Geography] = mapped_column(
-        Geography(geometry_type="POINT", srid=4326), nullable=False
+    location_point: Mapped[str] = mapped_column(
+        PointGeography(srid=4326), nullable=False
     )
     accuracy_m: Mapped[float | None] = mapped_column(Float, nullable=True)
     speed_kmh: Mapped[float | None] = mapped_column(Float, nullable=True)

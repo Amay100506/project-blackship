@@ -21,6 +21,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.models.spatial_types import LineStringGeography, PointGeography
 from app.models.user import VehicleCategoryEnum
 
 
@@ -48,20 +49,20 @@ class Journey(Base):
     pickup_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     pickup_lat: Mapped[float] = mapped_column(Float, nullable=False)
     pickup_lng: Mapped[float] = mapped_column(Float, nullable=False)
-    pickup_point: Mapped[Geography] = mapped_column(
-        Geography(geometry_type="POINT", srid=4326), nullable=False
+    pickup_point: Mapped[str] = mapped_column(
+        PointGeography(srid=4326), nullable=False
     )
 
     destination_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     destination_lat: Mapped[float] = mapped_column(Float, nullable=False)
     destination_lng: Mapped[float] = mapped_column(Float, nullable=False)
-    destination_point: Mapped[Geography] = mapped_column(
-        Geography(geometry_type="POINT", srid=4326), nullable=False
+    destination_point: Mapped[str] = mapped_column(
+        PointGeography(srid=4326), nullable=False
     )
 
     # Encoded polyline / LINESTRING from Google Maps
-    route_geometry: Mapped[Geography | None] = mapped_column(
-        Geography(geometry_type="LINESTRING", srid=4326), nullable=True
+    route_geometry: Mapped[str | None] = mapped_column(
+        LineStringGeography(srid=4326), nullable=True
     )
     route_distance_km: Mapped[float | None] = mapped_column(Float, nullable=True)
     route_duration_min: Mapped[float | None] = mapped_column(Float, nullable=True)

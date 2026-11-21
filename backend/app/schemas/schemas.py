@@ -245,6 +245,7 @@ class VerifyOTPRequest(BaseModel):
 class AuthResponse(BaseModel):
     user: "UserResponse"
     is_new_user: bool
+    token: Optional[str] = None
 
 
 # avoid circular — import at bottom
