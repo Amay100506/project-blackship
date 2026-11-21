@@ -39,7 +39,7 @@ export const FareSummaryScreen = ({ navigation }: any) => {
           text: 'Back to Home',
           onPress: () => {
             resetRideBooking();
-            navigation.navigate('Ride');
+            navigation.navigate('MainTabs');
           },
         },
       ]

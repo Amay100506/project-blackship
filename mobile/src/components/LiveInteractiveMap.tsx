@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import { StyleSheet, View, Text, ActivityIndicator } from 'react-native';
 import { WebView } from 'react-native-webview';
 
@@ -6,6 +6,8 @@ export interface MapCoordinate {
   latitude: number;
   longitude: number;
   label?: string;
+  bearing?: number;
+  speed?: number;
 }
 
 export interface LiveInteractiveMapProps {
@@ -46,6 +48,22 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
     }
   }, [vehicleType]);
 
+  // High-performance real-time telemetry injection without webview refresh
+  useEffect(() => {
+    if (driverLocation && webViewRef.current) {
+      const lat = driverLocation.latitude;
+      const lng = driverLocation.longitude;
+      const bearing = driverLocation.bearing || 0;
+      const jsCode = `
+        if (window.updateDriverPosition) {
+          window.updateDriverPosition(${lat}, ${lng}, ${bearing});
+        }
+        true;
+      `;
+      webViewRef.current.injectJavaScript(jsCode);
+    }
+  }, [driverLocation?.latitude, driverLocation?.longitude, driverLocation?.bearing]);
+
   const mapHtml = useMemo(() => {
     const pickupLat = pickup.latitude;
     const pickupLon = pickup.longitude;
@@ -65,6 +83,8 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
 
     const polylineJson = JSON.stringify(routePoints);
     const nearbyJson = JSON.stringify(nearbyVehicles);
+    const initialDriverLat = driverLocation ? driverLocation.latitude : pickupLat - 0.004;
+    const initialDriverLon = driverLocation ? driverLocation.longitude : pickupLon - 0.003;
 
     return `
       <!DOCTYPE html>
@@ -109,14 +129,26 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 38px;
-            height: 38px;
+            width: 42px;
+            height: 42px;
             background: #FFFFFF;
             border: 2.5px solid #5426C9;
             border-radius: 50%;
-            box-shadow: 0 4px 16px rgba(84, 38, 201, 0.35);
-            font-size: 20px;
-            transition: all 0.5s ease-in-out;
+            box-shadow: 0 6px 18px rgba(84, 38, 201, 0.4);
+            font-size: 22px;
+            transition: transform 0.4s ease-out, box-shadow 0.3s ease;
+          }
+          .driver-pin:after {
+            content: '';
+            position: absolute;
+            top: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-bottom: 6px solid #5426C9;
           }
           .nearby-pin {
             display: flex;
@@ -129,11 +161,12 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             border-radius: 50%;
             box-shadow: 0 2px 8px rgba(130, 85, 245, 0.25);
             font-size: 14px;
+            transition: all 0.5s ease-out;
           }
 
           @keyframes pulse-ring {
             0% { box-shadow: 0 0 0 0 rgba(84, 38, 201, 0.6); }
-            70% { box-shadow: 0 0 0 12px rgba(84, 38, 201, 0); }
+            70% { box-shadow: 0 0 0 14px rgba(84, 38, 201, 0); }
             100% { box-shadow: 0 0 0 0 rgba(84, 38, 201, 0); }
           }
           
@@ -204,6 +237,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
 
           // Nearby Vehicles
           const nearby = ${nearbyJson};
+          const nearbyMarkers = [];
           nearby.forEach(veh => {
             const nearIcon = L.divIcon({
               className: 'custom-icon',
@@ -211,33 +245,56 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               iconSize: [28, 28],
               iconAnchor: [14, 14]
             });
-            L.marker([veh.lat, veh.lon], { icon: nearIcon }).addTo(map);
+            const m = L.marker([veh.lat, veh.lon], { icon: nearIcon }).addTo(map);
+            nearbyMarkers.push(m);
           });
 
           // Driver Vehicle Marker (Live tracking mode)
           let driverMarker = null;
           if (${isTracking} || ${!!driverLocation}) {
-            const driverLat = ${driverLocation ? driverLocation.latitude : pickupLat - 0.005};
-            const driverLon = ${driverLocation ? driverLocation.longitude : pickupLon - 0.005};
             const driverIcon = L.divIcon({
               className: 'custom-icon',
-              html: '<div class="driver-pin">${vehicleEmoji}</div>',
-              iconSize: [38, 38],
-              iconAnchor: [19, 19]
+              html: '<div id="driver-pin-el" class="driver-pin">${vehicleEmoji}</div>',
+              iconSize: [42, 42],
+              iconAnchor: [21, 21]
             });
-            driverMarker = L.marker([driverLat, driverLon], { icon: driverIcon }).addTo(map);
+            driverMarker = L.marker([${initialDriverLat}, ${initialDriverLon}], { icon: driverIcon }).addTo(map);
           }
 
-          window.updateDriverPosition = function(lat, lon) {
-            if (driverMarker) {
+          // Real-time telemetry receiver
+          window.updateDriverPosition = function(lat, lon, bearing) {
+            if (!driverMarker) {
+              const driverIcon = L.divIcon({
+                className: 'custom-icon',
+                html: '<div id="driver-pin-el" class="driver-pin">${vehicleEmoji}</div>',
+                iconSize: [42, 42],
+                iconAnchor: [21, 21]
+              });
+              driverMarker = L.marker([lat, lon], { icon: driverIcon }).addTo(map);
+            } else {
               driverMarker.setLatLng([lat, lon]);
             }
+
+            const pinEl = document.getElementById('driver-pin-el');
+            if (pinEl && typeof bearing === 'number') {
+              pinEl.style.transform = 'rotate(' + bearing + 'deg)';
+            }
           };
+
+          // Subtle real-time jitter for nearby vehicles to simulate active traffic
+          setInterval(() => {
+            nearbyMarkers.forEach(m => {
+              const pos = m.getLatLng();
+              const deltaLat = (Math.random() - 0.5) * 0.0003;
+              const deltaLon = (Math.random() - 0.5) * 0.0003;
+              m.setLatLng([pos.lat + deltaLat, pos.lng + deltaLon]);
+            });
+          }, 3000);
         </script>
       </body>
       </html>
     `;
-  }, [pickup, dropoff, driverLocation, routePoints, isTracking, vehicleType, showNearbyDrivers, vehicleEmoji]);
+  }, [pickup, dropoff, vehicleType, showNearbyDrivers, vehicleEmoji]);
 
   const RNWebView = WebView as any;
 
@@ -255,7 +312,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
         renderLoading={() => (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="small" color="#5426C9" />
-            <Text style={styles.loadingText}>Loading Interactive Route Map...</Text>
+            <Text style={styles.loadingText}>Connecting Real-Time Telemetry...</Text>
           </View>
         )}
       />

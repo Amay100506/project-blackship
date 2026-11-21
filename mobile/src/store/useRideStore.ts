@@ -11,6 +11,7 @@ import {
   Community,
 } from '../types';
 import { api } from '../services/api';
+import { realtimeService } from '../services/realtimeService';
 import {
   CityOption,
   SUPPORTED_INDIAN_CITIES,
@@ -395,7 +396,7 @@ export const useRideStore = create<RideState>((set, get) => ({
       id: 'msg_' + Date.now(),
       group_id: currentGroup?.id || 'demo_group',
       sender_id: user?.id || 'self',
-      sender_name: user?.name || 'You',
+      sender_name: user?.name || 'Rahul Sharma',
       message_type: 'text',
       content,
       sent_at: new Date().toISOString(),
@@ -403,6 +404,7 @@ export const useRideStore = create<RideState>((set, get) => ({
     set((state) => ({
       chatMessages: [...state.chatMessages, newMsg],
     }));
+    realtimeService.broadcastChat(newMsg);
     if (currentGroup?.id) {
       try {
         await api.sendChatMessage(currentGroup.id, content);
@@ -414,10 +416,17 @@ export const useRideStore = create<RideState>((set, get) => ({
 
   triggerSos: async (message?: string) => {
     try {
+      const loc = get().pickupLocation;
+      realtimeService.broadcastLocation({
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+        speedKmh: 0,
+        bearing: 0,
+      });
       await api.triggerSos({
         group_id: get().activeGroup?.id,
-        lat: get().pickupLocation.latitude,
-        lng: get().pickupLocation.longitude,
+        lat: loc.latitude,
+        lng: loc.longitude,
         message: message || 'EMERGENCY SOS: Panic signal from Black Ship Pan-India Mobility App',
       });
     } catch (e) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -16,9 +16,10 @@ import { Header } from '../components/Header';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
-import { LiveInteractiveMap } from '../components/LiveInteractiveMap';
+import { LiveInteractiveMap, MapCoordinate } from '../components/LiveInteractiveMap';
 import { useRideStore } from '../store/useRideStore';
 import { generateRoutePoints } from '../services/indiaLocationService';
+import { realtimeService } from '../services/realtimeService';
 
 export const ActiveJourneyScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
@@ -37,9 +38,17 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
 
   const [etaRemaining, setEtaRemaining] = useState(tripEtaMinutes || 18);
   const [distRemaining, setDistRemaining] = useState(tripDistanceKm || 7.2);
-  const [tripPhase, setTripPhase] = useState<'approaching' | 'riding' | 'arrived'>('riding');
+  const [liveSpeed, setLiveSpeed] = useState(38);
+  const [tripProgressPct, setTripProgressPct] = useState(0);
+  const [tripPhase, setTripPhase] = useState<'approaching' | 'riding' | 'arrived'>('approaching');
+  const [driverCoord, setDriverCoord] = useState<MapCoordinate>({
+    latitude: activeDriver?.currentLat || pickupLocation.latitude - 0.004,
+    longitude: activeDriver?.currentLng || pickupLocation.longitude - 0.003,
+    bearing: 45,
+    speed: 38,
+  });
 
-  // Dynamic route calculation for live map
+  // Dynamic route coordinates calculation
   const routePoints = useMemo(() => {
     if (!dropoffLocation) return [];
     return generateRoutePoints(
@@ -48,24 +57,49 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
     );
   }, [pickupLocation, dropoffLocation]);
 
+  // Real-time tracking subscription
   useEffect(() => {
-    const timer = setInterval(() => {
-      setEtaRemaining((prev) => {
-        if (prev <= 1) {
-          setTripPhase('arrived');
-          return 0;
-        }
-        return prev - 1;
+    realtimeService.connect('group_active_1');
+
+    // Subscribe to real-time telemetry from socket
+    const unsubTelemetry = realtimeService.on('DRIVER_TELEMETRY', (data: any) => {
+      if (data && data.latitude && data.longitude) {
+        setDriverCoord({
+          latitude: data.latitude,
+          longitude: data.longitude,
+          bearing: data.bearing || 0,
+          speed: data.speedKmh || 38,
+        });
+      }
+    });
+
+    // Start high-frequency real-time simulation along route
+    if (routePoints && routePoints.length > 1) {
+      realtimeService.startRideTrackingSimulation(routePoints, (tick) => {
+        setDriverCoord({
+          latitude: tick.latitude,
+          longitude: tick.longitude,
+          bearing: tick.bearing,
+          speed: tick.speedKmh,
+        });
+        setDistRemaining(tick.distanceRemainingKm);
+        setEtaRemaining(tick.etaMinutes);
+        setLiveSpeed(tick.speedKmh);
+        setTripProgressPct(tick.progressPct);
+        setTripPhase(tick.phase);
       });
-      setDistRemaining((prev) => Math.max(0.2, Number((prev - 0.4).toFixed(1))));
-    }, 7000);
-    return () => clearInterval(timer);
-  }, []);
+    }
+
+    return () => {
+      unsubTelemetry();
+      realtimeService.stopSimulation();
+    };
+  }, [routePoints]);
 
   const handleShareTrip = async () => {
     try {
       await Share.share({
-        message: `🚗 Follow my live shared ride on My White Ship in ${selectedCity.name}: https://mywhiteship.com/track/live-trip-token • Vehicle: ${activeDriver?.vehicleModel} (${activeDriver?.plateNumber})`,
+        message: `🚗 Follow my live shared ride on My White Ship in ${selectedCity.name}: https://mywhiteship.com/track/live-trip-token • Vehicle: ${activeDriver?.vehicleModel} (${activeDriver?.plateNumber}) • Live Speed: ${liveSpeed} km/h`,
         title: `Track My Live Ride - My White Ship`,
       });
     } catch {
@@ -91,6 +125,12 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
           style: 'destructive',
           onPress: async () => {
             await triggerSos(`EMERGENCY SOS: Passenger alert from ${pickupLocation.name}, ${selectedCity.name}`);
+            realtimeService.broadcastLocation({
+              latitude: driverCoord.latitude,
+              longitude: driverCoord.longitude,
+              speedKmh: liveSpeed,
+              bearing: driverCoord.bearing,
+            });
             Linking.openURL('tel:112').catch(() => {});
             Alert.alert(
               'Emergency Broadcasted',
@@ -103,6 +143,7 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
   };
 
   const handleEndTrip = () => {
+    realtimeService.stopSimulation();
     completeTrip();
     navigation.navigate('FareSummary', { journeyId: 'j_active' });
   };
@@ -111,8 +152,8 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
       <Header
-        title="Your Ride"
-        subtitle={`${selectedCity.name} Corridor`}
+        title="Live Ride Tracking"
+        subtitle={`${selectedCity.name} Corridor • Real-Time Stream`}
         rightAction={
           <TouchableOpacity style={[styles.sosTopPill, { backgroundColor: colors.danger }]} onPress={handleSos}>
             <Text style={styles.sosTopText}>🚨 112 SOS</Text>
@@ -125,7 +166,7 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. LIVE MAP WITH ROUTE & VEHICLE */}
+        {/* 1. LIVE MAP WITH REAL-TIME VEHICLE TELEMETRY */}
         <View style={styles.mapContainer}>
           <LiveInteractiveMap
             pickup={{
@@ -142,32 +183,34 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
                   }
                 : undefined
             }
-            driverLocation={
-              activeDriver
-                ? {
-                    latitude: activeDriver.currentLat,
-                    longitude: activeDriver.currentLng,
-                    label: activeDriver.name,
-                  }
-                : undefined
-            }
+            driverLocation={driverCoord}
             routePoints={routePoints}
             isTracking={true}
             vehicleType="car"
-            height={260}
+            height={270}
             showNearbyDrivers={false}
           />
 
           {/* Floating Progress Bar on Map */}
-          <View style={[styles.floatingStatusBanner, { backgroundColor: 'rgba(255, 255, 255, 0.95)', borderColor: colors.cardBorder }]}>
-            <View>
-              <Text style={[styles.progressTitle, { color: colors.textPrimary }]}>
+          <View style={[styles.floatingStatusBanner, { backgroundColor: 'rgba(255, 255, 255, 0.96)', borderColor: colors.cardBorder }]}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <View style={styles.liveIndicatorRow}>
+                <View style={styles.livePulseDot} />
+                <Text style={[styles.liveStatusText, { color: colors.primary }]}>
+                  {tripPhase === 'approaching'
+                    ? 'DRIVER APPROACHING PICKUP'
+                    : tripPhase === 'arrived'
+                    ? 'ARRIVED AT DESTINATION'
+                    : 'LIVE IN PROGRESS'}
+                </Text>
+              </View>
+              <Text style={[styles.progressTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                 {pickupLocation.name} → {dropoffLocation ? dropoffLocation.name : 'Destination'}
               </Text>
               <Text style={[styles.progressSubtitle, { color: colors.textSecondary }]}>
                 {tripPhase === 'arrived'
                   ? '🎯 Arrived at Destination'
-                  : `In progress • ETA ${etaRemaining} min (${distRemaining} km remaining)`}
+                  : `Speed: ${liveSpeed} km/h • ${distRemaining} km remaining`}
               </Text>
             </View>
             <View style={[styles.etaBadgeBox, { backgroundColor: colors.primary }]}>
@@ -175,6 +218,16 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
               <Text style={styles.etaBadgeLabel}>MINS</Text>
             </View>
           </View>
+        </View>
+
+        {/* Real-time Progress Bar */}
+        <View style={[styles.progressTrack, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
+          <View
+            style={[
+              styles.progressBarFill,
+              { width: `${Math.max(5, tripProgressPct)}%`, backgroundColor: colors.primary },
+            ]}
+          />
         </View>
 
         {/* 2. 4-DIGIT RIDE START OTP */}
@@ -185,7 +238,7 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
           </View>
           <View style={styles.otpRight}>
             <Text style={[styles.otpHelpText, { color: colors.textPrimary }]}>
-              Share this 4-digit PIN with your driver/commuter to verify your ride.
+              Share this 4-digit PIN with your driver to verify your identity and start trip tracking.
             </Text>
           </View>
         </View>
@@ -241,9 +294,9 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
             <Text style={{ color: colors.cardBorder }}>|</Text>
             <TouchableOpacity
               style={styles.quickContactBtn}
-              onPress={() => navigation.navigate('Chat', { groupId: 'demo_group' })}
+              onPress={() => navigation.navigate('Chat', { groupId: 'group_active_1' })}
             >
-              <Text style={[styles.quickContactText, { color: colors.primary }]}>💬 In-App Chat</Text>
+              <Text style={[styles.quickContactText, { color: colors.primary }]}>💬 Live Chat (2)</Text>
             </TouchableOpacity>
           </View>
         </Card>
@@ -251,7 +304,7 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
         {/* 5. FINISH & SETTLE BUTTON */}
         <View style={styles.footerAction}>
           <Button
-            title="Arrived at Destination • End Ride & Settle"
+            title={tripPhase === 'arrived' ? '🎯 Destination Reached • Settle Fare' : 'End Ride & Settle Fare'}
             onPress={handleEndTrip}
             variant="primary"
             size="lg"
@@ -298,7 +351,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1,
+    ...SHADOWS.md,
+  },
+  liveIndicatorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  livePulseDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#26B887',
+    marginRight: 6,
+  },
+  liveStatusText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   progressTitle: {
     fontSize: 13,
@@ -307,77 +378,87 @@ const styles = StyleSheet.create({
   progressSubtitle: {
     fontSize: 11,
     marginTop: 2,
-    fontWeight: '500',
   },
   etaBadgeBox: {
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    width: 52,
+    height: 52,
+    borderRadius: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   etaBadgeNum: {
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900',
+    fontSize: 18,
+    fontWeight: '800',
+    lineHeight: 20,
   },
   etaBadgeLabel: {
     color: '#E0D4FC',
-    fontSize: 8,
-    fontWeight: '800',
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  progressTrack: {
+    height: 6,
+    marginHorizontal: SPACING.lg,
+    marginTop: 8,
+    borderRadius: 3,
+    overflow: 'hidden',
+    borderWidth: 1,
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 3,
   },
   otpCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginHorizontal: SPACING.lg,
-    marginTop: SPACING.sm,
+    marginTop: SPACING.md,
     padding: SPACING.md,
     borderRadius: RADIUS.lg,
     borderWidth: 1.5,
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   otpLeft: {
-    borderRightWidth: 1,
-    borderRightColor: '#D5CCF5',
-    paddingRight: 16,
-    marginRight: 16,
     alignItems: 'center',
+    paddingRight: SPACING.md,
+    borderRightWidth: 1,
+    borderRightColor: '#D3C4F8',
   },
   otpLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
   },
   otpNumber: {
-    fontSize: 26,
-    fontWeight: '900',
+    fontSize: 24,
+    fontWeight: '800',
     letterSpacing: 2,
-    marginTop: 2,
   },
   otpRight: {
     flex: 1,
+    paddingLeft: SPACING.md,
   },
   otpHelpText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
+    fontSize: 12,
+    lineHeight: 16,
   },
   driverCard: {
     marginHorizontal: SPACING.lg,
-    marginTop: SPACING.sm,
+    marginTop: SPACING.md,
     padding: SPACING.md,
     borderRadius: RADIUS.xl,
-    borderWidth: 1.5,
   },
   driverTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   avatarBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     alignItems: 'center',
-    marginRight: 12,
+    justifyContent: 'center',
+    marginRight: SPACING.md,
   },
   driverInfo: {
     flex: 1,
@@ -385,7 +466,7 @@ const styles = StyleSheet.create({
   driverNameBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
   },
   driverName: {
     fontSize: 16,
@@ -394,19 +475,19 @@ const styles = StyleSheet.create({
   driverRating: {
     fontSize: 12,
     marginTop: 2,
-    fontWeight: '500',
   },
   plateNumber: {
     fontSize: 13,
     fontWeight: '700',
-    marginTop: 2,
+    marginTop: 3,
   },
   actionsRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: 1.5,
+    justifyContent: 'space-between',
+    marginTop: SPACING.md,
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
+    gap: SPACING.sm,
   },
   actionButtonPill: {
     flex: 1,
@@ -414,11 +495,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
-    borderRadius: RADIUS.full,
-    borderWidth: 1.5,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
   },
   actionBtnIcon: {
-    fontSize: 14,
+    fontSize: 16,
     marginRight: 6,
   },
   actionBtnText: {
@@ -429,19 +510,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    marginTop: 12,
-    paddingTop: 8,
+    marginTop: SPACING.sm,
+    paddingTop: SPACING.xs,
   },
   quickContactBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
   },
   quickContactText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
   },
   footerAction: {
-    paddingHorizontal: SPACING.lg,
-    marginTop: SPACING.md,
+    marginHorizontal: SPACING.lg,
+    marginTop: SPACING.lg,
   },
 });

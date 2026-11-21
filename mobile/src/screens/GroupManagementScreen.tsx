@@ -28,7 +28,7 @@ export const GroupManagementScreen = ({ navigation }: any) => {
   ];
 
   const handleStartRide = () => {
-    navigation.navigate('MyRides');
+    navigation.navigate('ActiveJourney');
   };
 
   return (

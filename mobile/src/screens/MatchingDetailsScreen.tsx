@@ -51,7 +51,7 @@ export const MatchingDetailsScreen = ({ navigation, route }: any) => {
         [
           {
             text: 'Track Live Ride',
-            onPress: () => navigation.navigate('MyRides'),
+            onPress: () => navigation.navigate('ActiveJourney'),
           },
         ]
       );

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import {
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { useRideStore } from '../store/useRideStore';
+import { realtimeService } from '../services/realtimeService';
+import { ChatMessage } from '../types';
 
 const QUICK_MESSAGES = [
   "I'm at the pickup point",
@@ -24,15 +26,55 @@ export const ChatScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
   const { chatMessages, sendChatMessage, currentUser, activeDriver } = useRideStore();
   const [inputText, setInputText] = useState('');
+  const [isPeerTyping, setIsPeerTyping] = useState(false);
+  const flatListRef = useRef<FlatList>(null);
+
+  useEffect(() => {
+    // Listen for incoming real-time chat messages
+    const unsub = realtimeService.on('CHAT_MESSAGE', (msg: any) => {
+      setIsPeerTyping(false);
+      // Auto-scroll on new message
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+    });
+
+    return () => {
+      unsub();
+    };
+  }, []);
 
   const handleSend = () => {
     if (!inputText.trim()) return;
-    sendChatMessage(inputText.trim());
+    const text = inputText.trim();
+    sendChatMessage(text);
     setInputText('');
+
+    // Trigger typing simulation for peer response
+    setTimeout(() => {
+      setIsPeerTyping(true);
+      setTimeout(() => {
+        setIsPeerTyping(false);
+      }, 2000);
+    }, 600);
+
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated: true });
+    }, 150);
   };
 
   const handleQuickSend = (text: string) => {
     sendChatMessage(text);
+    setTimeout(() => {
+      setIsPeerTyping(true);
+      setTimeout(() => {
+        setIsPeerTyping(false);
+      }, 2000);
+    }, 600);
+
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated: true });
+    }, 150);
   };
 
   return (
@@ -45,6 +87,12 @@ export const ChatScreen = ({ navigation }: any) => {
         title="Ride Group (3)"
         subtitle={`${activeDriver?.name || 'Rohit K.'}, Ananya & You`}
         onBack={() => navigation.goBack()}
+        rightAction={
+          <View style={[styles.liveStatusPill, { backgroundColor: '#E8FAF2', borderColor: '#26B887' }]}>
+            <View style={styles.liveGreenDot} />
+            <Text style={styles.liveStatusText}>LIVE</Text>
+          </View>
+        }
       />
 
       <View style={[styles.encryptedBanner, { backgroundColor: '#F0EBFF', borderColor: colors.cardBorder }]}>
@@ -54,11 +102,13 @@ export const ChatScreen = ({ navigation }: any) => {
       </View>
 
       <FlatList
+        ref={flatListRef}
         data={chatMessages}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.messagesList}
+        showsVerticalScrollIndicator={false}
         renderItem={({ item }) => {
-          const isMe = item.sender_id === currentUser?.id || item.sender_id === 'self';
+          const isMe = item.sender_id === currentUser?.id || item.sender_id === 'self' || item.sender_name === 'Rahul Sharma';
           return (
             <View style={[styles.messageRow, isMe ? styles.myMessageRow : styles.otherMessageRow]}>
               {!isMe && (
@@ -87,18 +137,32 @@ export const ChatScreen = ({ navigation }: any) => {
                 >
                   {item.content}
                 </Text>
-                <Text
-                  style={[
-                    styles.timeText,
-                    { color: isMe ? '#E0D4FC' : colors.textSecondary },
-                  ]}
-                >
-                  {new Date(item.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </Text>
+                <View style={styles.timeRow}>
+                  <Text
+                    style={[
+                      styles.timeText,
+                      { color: isMe ? '#E0D4FC' : colors.textSecondary },
+                    ]}
+                  >
+                    {new Date(item.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </Text>
+                  {isMe && <Text style={styles.checkMark}> ✓✓</Text>}
+                </View>
               </View>
             </View>
           );
         }}
+        ListFooterComponent={
+          isPeerTyping ? (
+            <View style={styles.typingIndicatorRow}>
+              <View style={[styles.typingBubble, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+                <Text style={[styles.typingText, { color: colors.textSecondary }]}>
+                  ✍️ Ananya Deshmukh is typing...
+                </Text>
+              </View>
+            </View>
+          ) : null
+        }
       />
 
       {/* QUICK REPLY PILLS */}
@@ -118,17 +182,18 @@ export const ChatScreen = ({ navigation }: any) => {
       <View style={[styles.inputContainer, { backgroundColor: colors.surface, borderTopColor: colors.cardBorder }]}>
         <TextInput
           style={[styles.textInput, { backgroundColor: colors.surfaceLight, color: colors.textPrimary, borderColor: colors.cardBorder }]}
-          placeholder="Type a message..."
-          placeholderTextColor={colors.textMuted}
+          placeholder="Message ride group..."
+          placeholderTextColor={colors.textSecondary}
           value={inputText}
           onChangeText={setInputText}
+          onSubmitEditing={handleSend}
+          returnKeyType="send"
         />
         <TouchableOpacity
           style={[styles.sendButton, { backgroundColor: colors.primary }]}
           onPress={handleSend}
-          activeOpacity={0.8}
         >
-          <Text style={styles.sendIcon}>➤</Text>
+          <Text style={styles.sendIcon}>➔</Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -138,6 +203,26 @@ export const ChatScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  liveStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  liveGreenDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#26B887',
+    marginRight: 4,
+  },
+  liveStatusText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#26B887',
   },
   encryptedBanner: {
     paddingVertical: 8,
@@ -151,11 +236,11 @@ const styles = StyleSheet.create({
   },
   messagesList: {
     padding: SPACING.md,
-    paddingBottom: 20,
+    paddingBottom: SPACING.lg,
   },
   messageRow: {
     flexDirection: 'row',
-    marginBottom: 12,
+    marginBottom: SPACING.sm,
     alignItems: 'flex-end',
   },
   myMessageRow: {
@@ -168,23 +253,23 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 6,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   bubble: {
     maxWidth: '78%',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: RADIUS.lg,
+    borderRadius: 18,
   },
   myBubble: {
     borderBottomRightRadius: 4,
   },
   otherBubble: {
     borderBottomLeftRadius: 4,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   senderName: {
     fontSize: 11,
@@ -194,25 +279,47 @@ const styles = StyleSheet.create({
   messageText: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '500',
+  },
+  timeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginTop: 4,
   },
   timeText: {
     fontSize: 10,
-    marginTop: 4,
-    alignSelf: 'flex-end',
-    fontWeight: '500',
+  },
+  checkMark: {
+    fontSize: 10,
+    color: '#E0D4FC',
+    fontWeight: '700',
+  },
+  typingIndicatorRow: {
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  typingBubble: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  typingText: {
+    fontSize: 11,
+    fontStyle: 'italic',
   },
   quickRepliesContainer: {
     flexDirection: 'row',
     paddingHorizontal: SPACING.md,
-    paddingVertical: 6,
+    paddingVertical: SPACING.xs,
     gap: 8,
   },
   quickChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: RADIUS.full,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   quickChipText: {
     fontSize: 11,
@@ -222,28 +329,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACING.md,
-    paddingVertical: 10,
-    borderTopWidth: 1.5,
-    gap: 10,
+    paddingVertical: SPACING.sm,
+    borderTopWidth: 1,
   },
   textInput: {
     flex: 1,
-    height: 44,
+    height: 42,
     borderRadius: RADIUS.full,
     paddingHorizontal: 16,
-    borderWidth: 1.5,
     fontSize: 14,
+    borderWidth: 1,
   },
   sendButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
   },
   sendIcon: {
     color: '#FFFFFF',
-    fontSize: 18,
-    marginLeft: 2,
+    fontSize: 16,
+    fontWeight: '700',
   },
 });
