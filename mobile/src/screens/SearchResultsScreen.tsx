@@ -1,171 +1,247 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
-import { JourneyCard, JourneyCardData } from '../components/JourneyCard';
+import { Card } from '../components/Card';
+import { Badge } from '../components/Badge';
+import { Button } from '../components/Button';
 import { useRideStore } from '../store/useRideStore';
 
-const SEARCH_RESULTS: JourneyCardData[] = [
-  {
-    id: 'res_1',
-    userName: 'Ananya Deshmukh',
-    userRating: 4.95,
-    userVerified: true,
-    userOrg: 'Infosys Pune',
-    vehicleCategory: 'cab',
-    seatsOpen: 2,
-    departureTimeText: 'Leaves in 12 mins',
-    pickupAddress: 'Wakad Datta Mandir',
-    destinationAddress: 'Hinjewadi Phase 1 (Infosys/Wipro Circle)',
-    distanceKm: 7.2,
-    durationMin: 18,
-    detourMin: 3.5,
-    matchScore: 92,
-    sharedFareInr: 120,
-    soloFareInr: 240,
-  },
-  {
-    id: 'res_2',
-    userName: 'Pooja Kulkarni',
-    userRating: 4.88,
-    userVerified: true,
-    userOrg: 'TCS Hinjewadi',
-    vehicleCategory: 'auto',
-    seatsOpen: 1,
-    departureTimeText: 'Leaves in 18 mins',
-    pickupAddress: 'Wakad Chowk Bus Stand',
-    destinationAddress: 'Hinjewadi Phase 2 (Infosys Circle)',
-    distanceKm: 7.8,
-    durationMin: 22,
-    detourMin: 2.0,
-    matchScore: 88,
-    sharedFareInr: 65,
-    soloFareInr: 130,
-  },
-  {
-    id: 'res_3',
-    userName: 'Vikram Mehta',
-    userRating: 4.92,
-    userVerified: true,
-    userOrg: 'Barclays EON',
-    vehicleCategory: 'car',
-    seatsOpen: 3,
-    departureTimeText: 'Leaves in 25 mins',
-    pickupAddress: 'Baner High Street',
-    destinationAddress: 'Hinjewadi Phase 3 (Megapolis)',
-    distanceKm: 11.5,
-    durationMin: 26,
-    detourMin: 4.0,
-    matchScore: 84,
-    sharedFareInr: 90,
-    soloFareInr: 220,
-  },
-];
+interface SharedRideItem {
+  id: string;
+  userName: string;
+  avatar: string;
+  userRating: number;
+  userVerified: boolean;
+  userOrg: string;
+  vehicleCategory: 'car' | 'auto' | 'bike' | 'cab';
+  vehicleModel: string;
+  seatsOpen: number;
+  departureTimeText: string;
+  pickupAddress: string;
+  destinationAddress: string;
+  sharedFareInr: number;
+  soloFareInr: number;
+  detourMin: number;
+  matchScore: number;
+}
 
-export const SearchResultsScreen = ({ navigation }: any) => {
+export const SearchResultsScreen = ({ navigation, route }: any) => {
   const { colors, isDark } = useTheme();
-  const { selectMatch } = useRideStore();
-  const [filterMode, setFilterMode] = useState<'highest' | 'detour' | 'savings'>('highest');
+  const { selectedCity, pickupLocation, dropoffLocation } = useRideStore();
+  const [activeTab, setActiveTab] = useState<'Now' | 'Later' | 'Scheduled'>('Now');
 
-  const handleSelect = (item: JourneyCardData) => {
-    selectMatch({
-      id: item.id,
-      journey_a_id: 'j1',
-      journey_b_id: 'j2',
-      score_pickup: 88,
-      score_destination: 92,
-      score_route: 90,
-      score_time: 94,
-      score_savings: 86,
-      match_score: item.matchScore,
-      pickup_distance_km: 0.3,
-      destination_distance_km: 0.2,
-      shared_distance_km: item.distanceKm,
-      time_gap_minutes: 6,
-      estimated_detour_minutes: item.detourMin,
-      shared_fare_per_person_inr: item.sharedFareInr,
-      status: 'suggested',
-      counterpart_name: item.userName,
-      counterpart_rating: item.userRating,
-      counterpart_verified: item.userVerified,
-      created_at: new Date().toISOString(),
+  const ridesList: SharedRideItem[] = [
+    {
+      id: 'ride_1',
+      userName: 'Rohit Kulkarni',
+      avatar: '👨‍💼',
+      userRating: 4.96,
+      userVerified: true,
+      userOrg: 'Infosys Verified',
+      vehicleCategory: 'car',
+      vehicleModel: 'Maruti Baleno (Petrol)',
+      seatsOpen: 2,
+      departureTimeText: 'Today, 8:30 AM',
+      pickupAddress: pickupLocation?.name || 'Wakad Datta Mandir',
+      destinationAddress: dropoffLocation?.name || 'Hinjewadi Phase 1 Campus',
+      sharedFareInr: 95,
+      soloFareInr: 220,
+      detourMin: 3.0,
+      matchScore: 94,
+    },
+    {
+      id: 'ride_2',
+      userName: 'Ananya Deshmukh',
+      avatar: '👩‍💼',
+      userRating: 4.92,
+      userVerified: true,
+      userOrg: 'TCS Corporate Commuter',
+      vehicleCategory: 'cab',
+      vehicleModel: 'White WagonR VXi',
+      seatsOpen: 1,
+      departureTimeText: 'Today, 8:45 AM',
+      pickupAddress: pickupLocation?.name || 'Wakad Chowk',
+      destinationAddress: dropoffLocation?.name || 'Hinjewadi Phase 2 Gate',
+      sharedFareInr: 120,
+      soloFareInr: 240,
+      detourMin: 2.5,
+      matchScore: 91,
+    },
+    {
+      id: 'ride_3',
+      userName: 'Suresh Patil',
+      avatar: '🛺',
+      userRating: 4.88,
+      userVerified: true,
+      userOrg: 'City Auto Pool',
+      vehicleCategory: 'auto',
+      vehicleModel: 'Bajaj Compact Auto (CNG)',
+      seatsOpen: 2,
+      departureTimeText: 'Today, 9:00 AM',
+      pickupAddress: pickupLocation?.name || 'Wakad Bridge Stop',
+      destinationAddress: dropoffLocation?.name || 'Wipro Circle Ph 1',
+      sharedFareInr: 65,
+      soloFareInr: 130,
+      detourMin: 1.5,
+      matchScore: 89,
+    },
+    {
+      id: 'ride_4',
+      userName: 'Vikram Mehta',
+      avatar: '🧑‍💻',
+      userRating: 4.9,
+      userVerified: true,
+      userOrg: 'Barclays Tech Center',
+      vehicleCategory: 'bike',
+      vehicleModel: 'Honda Activa 6G',
+      seatsOpen: 1,
+      departureTimeText: 'Today, 9:15 AM',
+      pickupAddress: pickupLocation?.name || 'Main Highway Junction',
+      destinationAddress: dropoffLocation?.name || 'Tech Park Tower 3',
+      sharedFareInr: 40,
+      soloFareInr: 80,
+      detourMin: 1.0,
+      matchScore: 86,
+    },
+  ];
+
+  const handleSelectRide = (ride: SharedRideItem) => {
+    navigation.navigate('MatchingDetails', {
+      rideId: ride.id,
+      userName: ride.userName,
+      userRating: ride.userRating,
+      userOrg: ride.userOrg,
+      vehicleModel: ride.vehicleModel,
+      seatsOpen: ride.seatsOpen,
+      sharedFareInr: ride.sharedFareInr,
+      departureTimeText: ride.departureTimeText,
+      pickupAddress: ride.pickupAddress,
+      destinationAddress: ride.destinationAddress,
     });
-    navigation.navigate('MatchingDetails', { matchId: item.id });
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
       <Header
-        title="Matching Journeys"
-        subtitle="Ranked by 5-Factor Geospatial Compatibility"
+        title="Shared Rides"
+        subtitle={`${selectedCity.name} Commute Corridor`}
         onBack={() => navigation.goBack()}
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Formula Explanation Banner */}
-        <View style={[styles.infoBanner, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
-          <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-            💡 <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Scoring Weight:</Text> Route Overlap (25%), Proximity (40%), Time Gap (15%), Net Savings (20%).
-          </Text>
-        </View>
+      {/* FILTER TABS: NOW / LATER / SCHEDULED */}
+      <View style={[styles.tabsRow, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }]}>
+        {(['Now', 'Later', 'Scheduled'] as const).map((tab) => {
+          const isSelected = activeTab === tab;
+          return (
+            <TouchableOpacity
+              key={tab}
+              style={[
+                styles.tabBtn,
+                isSelected && [styles.tabBtnActive, { backgroundColor: colors.primary }],
+              ]}
+              onPress={() => setActiveTab(tab)}
+            >
+              <Text
+                style={[
+                  styles.tabBtnText,
+                  { color: isSelected ? '#FFFFFF' : colors.textSecondary },
+                ]}
+              >
+                {tab}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
 
-        {/* Sort Filter Tabs */}
-        <View style={styles.sortRow}>
-          <TouchableOpacity
-            onPress={() => setFilterMode('highest')}
-            style={[
-              styles.sortChip,
-              {
-                backgroundColor: filterMode === 'highest' ? colors.primary : colors.surface,
-                borderColor: filterMode === 'highest' ? colors.primary : colors.cardBorder,
-              },
-            ]}
-          >
-            <Text style={[styles.sortText, { color: filterMode === 'highest' ? colors.white : colors.textSecondary }]}>
-              Highest Match
-            </Text>
-          </TouchableOpacity>
+      <ScrollView
+        contentContainerStyle={styles.scrollList}
+        showsVerticalScrollIndicator={false}
+      >
+        {ridesList.map((ride) => {
+          const vehicleEmoji =
+            ride.vehicleCategory === 'auto'
+              ? '🛺'
+              : ride.vehicleCategory === 'bike'
+              ? '🛵'
+              : ride.vehicleCategory === 'car'
+              ? '🚙'
+              : '🚗';
 
-          <TouchableOpacity
-            onPress={() => setFilterMode('detour')}
-            style={[
-              styles.sortChip,
-              {
-                backgroundColor: filterMode === 'detour' ? colors.primary : colors.surface,
-                borderColor: filterMode === 'detour' ? colors.primary : colors.cardBorder,
-              },
-            ]}
-          >
-            <Text style={[styles.sortText, { color: filterMode === 'detour' ? colors.white : colors.textSecondary }]}>
-              Lowest Detour
-            </Text>
-          </TouchableOpacity>
+          return (
+            <Card
+              key={ride.id}
+              style={[styles.rideCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}
+            >
+              {/* Publisher Row */}
+              <View style={styles.cardHeader}>
+                <View style={styles.userWrap}>
+                  <View style={[styles.avatarCircle, { backgroundColor: colors.surfaceLight }]}>
+                    <Text style={{ fontSize: 20 }}>{ride.avatar}</Text>
+                  </View>
+                  <View>
+                    <View style={styles.nameRow}>
+                      <Text style={[styles.userName, { color: colors.textPrimary }]}>
+                        {ride.userName}
+                      </Text>
+                      <Badge label="Verified" variant="success" size="sm" />
+                    </View>
+                    <Text style={[styles.userOrg, { color: colors.textSecondary }]}>
+                      ★ {ride.userRating.toFixed(2)} • {ride.userOrg}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.priceCol}>
+                  <Text style={[styles.fareNumber, { color: colors.primary }]}>
+                    ₹{ride.sharedFareInr}
+                  </Text>
+                  <Text style={[styles.perSeat, { color: colors.textSecondary }]}>per seat</Text>
+                </View>
+              </View>
 
-          <TouchableOpacity
-            onPress={() => setFilterMode('savings')}
-            style={[
-              styles.sortChip,
-              {
-                backgroundColor: filterMode === 'savings' ? colors.primary : colors.surface,
-                borderColor: filterMode === 'savings' ? colors.primary : colors.cardBorder,
-              },
-            ]}
-          >
-            <Text style={[styles.sortText, { color: filterMode === 'savings' ? colors.white : colors.textSecondary }]}>
-              Max Savings
-            </Text>
-          </TouchableOpacity>
-        </View>
+              <View style={[styles.cardDivider, { backgroundColor: colors.cardBorder }]} />
 
-        {/* Results List */}
-        {SEARCH_RESULTS.map((item) => (
-          <JourneyCard
-            key={item.id}
-            data={item}
-            onPress={() => handleSelect(item)}
-            onCoordinatePress={() => handleSelect(item)}
-          />
-        ))}
+              {/* Route Points */}
+              <View style={styles.routeBox}>
+                <View style={styles.routeRow}>
+                  <View style={[styles.dotCircle, { backgroundColor: colors.primary }]} />
+                  <Text style={[styles.routeText, { color: colors.textPrimary }]} numberOfLines={1}>
+                    {ride.pickupAddress}
+                  </Text>
+                </View>
+                <View style={styles.routeRow}>
+                  <View style={[styles.dotCircle, { backgroundColor: colors.danger }]} />
+                  <Text style={[styles.routeText, { color: colors.textPrimary }]} numberOfLines={1}>
+                    {ride.destinationAddress}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Footer Meta & Button */}
+              <View style={styles.cardFooter}>
+                <View style={styles.metaRow}>
+                  <Text style={styles.vehiclePillEmoji}>{vehicleEmoji}</Text>
+                  <Text style={[styles.seatsOpenText, { color: colors.textSecondary }]}>
+                    {ride.seatsOpen} seat{ride.seatsOpen > 1 ? 's' : ''} left
+                  </Text>
+                  <Text style={[styles.dotSeparator, { color: colors.cardBorder }]}>•</Text>
+                  <Text style={[styles.timeText, { color: colors.textPrimary }]}>
+                    {ride.departureTimeText}
+                  </Text>
+                </View>
+
+                <Button
+                  title="Request to Join"
+                  onPress={() => handleSelectRide(ride)}
+                  variant="primary"
+                  size="sm"
+                />
+              </View>
+            </Card>
+          );
+        })}
       </ScrollView>
     </View>
   );
@@ -175,36 +251,130 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  content: {
-    padding: SPACING.md,
-    paddingBottom: SPACING.xxl,
-  },
-  infoBanner: {
-    padding: SPACING.sm,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    marginBottom: SPACING.sm,
-  },
-  infoText: {
-    ...FONTS.caption,
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  sortRow: {
+  tabsRow: {
     flexDirection: 'row',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 10,
+    borderBottomWidth: 1.5,
     gap: 8,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: RADIUS.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabBtnActive: {
+    shadowColor: '#5426C9',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  tabBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  scrollList: {
+    padding: SPACING.lg,
+    paddingBottom: 40,
+  },
+  rideCard: {
+    borderRadius: RADIUS.xl,
+    padding: SPACING.md,
+    borderWidth: 1.5,
     marginBottom: SPACING.md,
   },
-  sortChip: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  sortText: {
-    ...FONTS.caption,
+  userWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  avatarCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  userName: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  userOrg: {
     fontSize: 11,
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  priceCol: {
+    alignItems: 'flex-end',
+  },
+  fareNumber: {
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  perSeat: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  cardDivider: {
+    height: 1,
+    marginVertical: 12,
+  },
+  routeBox: {
+    gap: 6,
+    marginBottom: 12,
+  },
+  routeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  dotCircle: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 10,
+  },
+  routeText: {
+    fontSize: 13,
+    fontWeight: '600',
+    flex: 1,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  vehiclePillEmoji: {
+    fontSize: 16,
+    marginRight: 6,
+  },
+  seatsOpenText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  dotSeparator: {
+    marginHorizontal: 6,
+  },
+  timeText: {
+    fontSize: 12,
     fontWeight: '700',
   },
 });

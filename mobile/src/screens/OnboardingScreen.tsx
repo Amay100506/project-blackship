@@ -1,63 +1,106 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { COLORS, FONTS, SPACING } from '../theme';
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions, StatusBar } from 'react-native';
+import { useTheme, RADIUS, SPACING } from '../theme';
 import { Button } from '../components/Button';
 
-const STEPS = [
+const { width } = Dimensions.get('window');
+
+const ONBOARDING_SLIDES = [
   {
-    title: 'Cut Daily Commute Costs by Up to 50%',
-    desc: 'Share rides with verified IT professionals, students and daily commuters travelling along your route.',
-    icon: '💸',
+    title: 'Travel Together, Pay Less',
+    desc: 'Find verified people on your route, share the ride and save up to 50% on every daily commute.',
+    emoji: '👥',
+    carEmoji: '🚗',
   },
   {
-    title: 'Intelligent Route & Proximity Matching',
-    desc: 'Our 5-factor geospatial engine matches journeys with minimal detour and compatible departure times.',
-    icon: '🧭',
+    title: 'Smart Route & Detour Match',
+    desc: 'Intelligent geospatial engine matches you with minimum detour and accurate real-time pickup times.',
+    emoji: '📍',
+    carEmoji: '🚙',
   },
   {
-    title: 'Safety First & Verified Trust Circles',
-    desc: 'Verified phone numbers, corporate trust circles, SOS emergency broadcast, and 24/7 journey sharing.',
-    icon: '🛡️',
+    title: 'Verified & Safe Commuting',
+    desc: 'Corporate email validation, 4-digit ride PIN, live trip sharing, and 1-tap 112 emergency assistance.',
+    emoji: '🛡️',
+    carEmoji: '🛺',
   },
 ];
 
 export const OnboardingScreen = ({ navigation }: any) => {
+  const { colors } = useTheme();
   const [index, setIndex] = useState(0);
 
   const handleNext = () => {
-    if (index < STEPS.length - 1) {
+    if (index < ONBOARDING_SLIDES.length - 1) {
       setIndex(index + 1);
     } else {
-      navigation.replace('Auth');
+      navigation.replace('MainTabs');
     }
   };
 
-  const current = STEPS[index];
+  const handleSkip = () => {
+    navigation.replace('MainTabs');
+  };
+
+  const current = ONBOARDING_SLIDES[index];
 
   return (
-    <View style={styles.container}>
-      <View style={styles.slideContent}>
-        <Text style={styles.icon}>{current.icon}</Text>
-        <Text style={styles.title}>{current.title}</Text>
-        <Text style={styles.desc}>{current.desc}</Text>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+
+      {/* Top Header with Skip */}
+      <View style={styles.header}>
+        <View style={styles.brandRow}>
+          <Text style={styles.brandLogo}>⛵</Text>
+          <Text style={[styles.brandName, { color: colors.primary }]}>My White Ship</Text>
+        </View>
+        <TouchableOpacity onPress={handleSkip} style={styles.skipButton}>
+          <Text style={[styles.skipText, { color: colors.textSecondary }]}>Skip</Text>
+        </TouchableOpacity>
       </View>
 
-      <View style={styles.footer}>
-        <View style={styles.dots}>
-          {STEPS.map((_, i) => (
+      {/* Central Illustration Area */}
+      <View style={styles.illustrationCard}>
+        <View style={[styles.illustrationCircle, { backgroundColor: '#F0EBFF', borderColor: '#EAE5F3' }]}>
+          <View style={styles.pinBubble}>
+            <Text style={styles.pinEmoji}>{current.emoji}</Text>
+          </View>
+          <Text style={styles.largeCarEmoji}>{current.carEmoji}</Text>
+          <View style={styles.commutersRow}>
+            <Text style={styles.commuterEmoji}>🧑‍💼</Text>
+            <Text style={styles.commuterEmoji}>👩‍💼</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Content Section */}
+      <View style={styles.contentSection}>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{current.title}</Text>
+        <Text style={[styles.desc, { color: colors.textSecondary }]}>{current.desc}</Text>
+
+        {/* Carousel Dots */}
+        <View style={styles.dotsContainer}>
+          {ONBOARDING_SLIDES.map((_, i) => (
             <View
               key={i}
               style={[
                 styles.dot,
-                { backgroundColor: i === index ? COLORS.primary : COLORS.cardBorder },
+                {
+                  backgroundColor: i === index ? colors.primary : colors.cardBorder,
+                  width: i === index ? 24 : 8,
+                },
               ]}
             />
           ))}
         </View>
+
+        {/* Action Button */}
         <Button
-          title={index === STEPS.length - 1 ? 'Get Started' : 'Next'}
+          title={index === ONBOARDING_SLIDES.length - 1 ? 'Get Started' : 'Next'}
           onPress={handleNext}
+          variant="primary"
           size="lg"
+          style={styles.actionBtn}
         />
       </View>
     </View>
@@ -67,43 +110,107 @@ export const OnboardingScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
-    padding: SPACING.xl,
     justifyContent: 'space-between',
+    paddingHorizontal: SPACING.lg,
+    paddingTop: 48,
+    paddingBottom: 36,
   },
-  slideContent: {
-    flex: 1,
-    justifyContent: 'center',
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  icon: {
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandLogo: {
+    fontSize: 22,
+    marginRight: 6,
+  },
+  brandName: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  skipButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  skipText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  illustrationCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 20,
+  },
+  illustrationCircle: {
+    width: width * 0.75,
+    height: width * 0.75,
+    borderRadius: (width * 0.75) / 2,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  pinBubble: {
+    position: 'absolute',
+    top: 24,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+    shadowColor: '#5426C9',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  pinEmoji: {
+    fontSize: 20,
+  },
+  largeCarEmoji: {
     fontSize: 72,
-    marginBottom: SPACING.xl,
+    marginTop: 10,
+  },
+  commutersRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  commuterEmoji: {
+    fontSize: 28,
+  },
+  contentSection: {
+    alignItems: 'center',
   },
   title: {
-    ...FONTS.heading,
+    fontSize: 24,
+    fontWeight: '800',
     textAlign: 'center',
-    marginBottom: SPACING.md,
+    letterSpacing: -0.4,
+    marginBottom: 10,
   },
   desc: {
-    ...FONTS.regular,
-    color: COLORS.textSecondary,
+    fontSize: 14,
     textAlign: 'center',
     lineHeight: 22,
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: 16,
+    marginBottom: 24,
   },
-  footer: {
-    paddingBottom: SPACING.lg,
-  },
-  dots: {
+  dotsContainer: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    marginBottom: SPACING.xl,
-    gap: 8,
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 28,
   },
   dot: {
-    width: 8,
     height: 8,
     borderRadius: 4,
+  },
+  actionBtn: {
+    width: '100%',
   },
 });

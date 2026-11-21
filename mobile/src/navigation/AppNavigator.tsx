@@ -21,6 +21,7 @@ import { VerificationScreen } from '../screens/VerificationScreen';
 import { SafetyCentreScreen } from '../screens/SafetyCentreScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { CommunitiesScreen } from '../screens/CommunitiesScreen';
+import { CreateJourneyScreen } from '../screens/CreateJourneyScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -66,6 +67,7 @@ export const AppNavigator = () => {
         <Stack.Screen name="SafetyCentre" component={SafetyCentreScreen} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
         <Stack.Screen name="Communities" component={CommunitiesScreen} />
+        <Stack.Screen name="CreateJourney" component={CreateJourneyScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -1,24 +1,37 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { COLORS, FONTS, SPACING } from '../theme';
+import { View, Text, StyleSheet, Dimensions, StatusBar } from 'react-native';
+import { RADIUS, SPACING } from '../theme';
+
+const { width } = Dimensions.get('window');
 
 export const SplashScreen = ({ navigation }: any) => {
   useEffect(() => {
     const timer = setTimeout(() => {
       navigation.replace('MainTabs');
-    }, 1500);
+    }, 1800);
     return () => clearTimeout(timer);
   }, [navigation]);
 
   return (
     <View style={styles.container}>
-      <View style={styles.logoBadge}>
-        <Text style={styles.logoSymbol}>⚓</Text>
+      <StatusBar barStyle="light-content" backgroundColor="#5426C9" />
+
+      {/* Main Brand Logo & Emblem */}
+      <View style={styles.centerContent}>
+        <View style={styles.logoBadge}>
+          <Text style={styles.logoSymbol}>⛵</Text>
+        </View>
+        <Text style={styles.title}>My White Ship</Text>
+        <Text style={styles.tagline}>Share Rides. Save More.</Text>
       </View>
-      <Text style={styles.title}>BLACK SHIP</Text>
-      <Text style={styles.tagline}>Your route. Your people. Your shared ride.</Text>
-      <View style={styles.footer}>
-        <Text style={styles.badgeText}>PUNE PILOT CORRIDOR • HINJEWADI</Text>
+
+      {/* Visual Car & Highway Illusion at Bottom */}
+      <View style={styles.bottomGraphic}>
+        <View style={styles.headlightsGlow} />
+        <View style={styles.carEmblem}>
+          <Text style={styles.carEmoji}>🚗</Text>
+        </View>
+        <Text style={styles.nationwideBadge}>INDIA'S PREMIUM INTRA-CITY RIDE SHARING</Text>
       </View>
     </View>
   );
@@ -27,48 +40,70 @@ export const SplashScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: '#5426C9',
     alignItems: 'center',
-    justifyContent: 'center',
-    padding: SPACING.xl,
+    justifyContent: 'space-between',
+    paddingVertical: 60,
+    paddingHorizontal: SPACING.xl,
+  },
+  centerContent: {
+    alignItems: 'center',
+    marginTop: 120,
   },
   logoBadge: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.primary,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.lg,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 18,
+    elevation: 10,
   },
   logoSymbol: {
-    fontSize: 38,
-    color: COLORS.white,
+    fontSize: 44,
   },
   title: {
-    ...FONTS.heading,
-    fontSize: 28,
-    letterSpacing: 2,
-    color: COLORS.white,
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: '#FFFFFF',
+    marginBottom: 8,
   },
   tagline: {
-    ...FONTS.subheading,
-    color: COLORS.textSecondary,
-    marginTop: SPACING.xs,
-    textAlign: 'center',
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#E0D4FC',
+    letterSpacing: 0.2,
   },
-  footer: {
-    position: 'absolute',
-    bottom: 40,
+  bottomGraphic: {
+    alignItems: 'center',
+    width: '100%',
   },
-  badgeText: {
-    ...FONTS.caption,
-    color: COLORS.textMuted,
-    letterSpacing: 1,
+  headlightsGlow: {
+    width: width * 0.7,
+    height: 2,
+    backgroundColor: '#8255F5',
+    shadowColor: '#FFFFFF',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.8,
+    shadowRadius: 12,
+  },
+  carEmblem: {
+    marginTop: 12,
+    marginBottom: 16,
+  },
+  carEmoji: {
+    fontSize: 32,
+  },
+  nationwideBadge: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    color: '#C7B5F8',
   },
 });

@@ -1,12 +1,22 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet } from 'react-native';
-import { COLORS, FONTS, SPACING, RADIUS } from '../theme';
+import {
+  View,
+  Text,
+  TextInput,
+  StyleSheet,
+  TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
+  StatusBar,
+} from 'react-native';
+import { useTheme, RADIUS, SPACING } from '../theme';
 import { Button } from '../components/Button';
 import { useRideStore } from '../store/useRideStore';
 
 export const AuthScreen = ({ navigation }: any) => {
+  const { colors } = useTheme();
   const [phone, setPhone] = useState('9820011001');
-  const [otp, setOtp] = useState('123456');
+  const [otp, setOtp] = useState('4821');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
   const loginDemoUser = useRideStore((s) => s.loginDemoUser);
@@ -16,7 +26,7 @@ export const AuthScreen = ({ navigation }: any) => {
     setTimeout(() => {
       setLoading(false);
       setStep('otp');
-    }, 600);
+    }, 500);
   };
 
   const handleVerifyOtp = async () => {
@@ -26,129 +36,249 @@ export const AuthScreen = ({ navigation }: any) => {
     navigation.replace('MainTabs');
   };
 
+  const handleSocialLogin = async (provider: string) => {
+    setLoading(true);
+    await loginDemoUser(provider === 'Google' ? 'Rahul Sharma' : 'Rahul Sharma');
+    setLoading(false);
+    navigation.replace('MainTabs');
+  };
+
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Welcome to Black Ship</Text>
-        <Text style={styles.subtitle}>
-          {step === 'phone'
-            ? 'Enter your mobile number to get started'
-            : `Enter the 6-digit OTP sent to +91 ${phone}`}
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+
+      <View style={styles.topSection}>
+        <View style={styles.logoBadge}>
+          <Text style={styles.logoEmoji}>⛵</Text>
+        </View>
+        <Text style={[styles.brandTitle, { color: colors.primary }]}>My White Ship</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {step === 'phone' ? 'Continue with mobile number' : `Enter OTP sent to +91 ${phone}`}
         </Text>
       </View>
 
-      <View style={styles.form}>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
         {step === 'phone' ? (
-          <View style={styles.inputContainer}>
-            <Text style={styles.countryCode}>+91</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Enter 10-digit mobile number"
-              placeholderTextColor={COLORS.textMuted}
-              keyboardType="phone-pad"
-              value={phone}
-              onChangeText={setPhone}
-              maxLength={10}
+          <>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Enter mobile number</Text>
+            <View style={[styles.inputBox, { borderColor: colors.cardBorder, backgroundColor: colors.surfaceLight }]}>
+              <Text style={styles.flagEmoji}>🇮🇳</Text>
+              <Text style={[styles.countryCode, { color: colors.textPrimary }]}>+91</Text>
+              <View style={[styles.inputDivider, { backgroundColor: colors.cardBorder }]} />
+              <TextInput
+                style={[styles.textInput, { color: colors.textPrimary }]}
+                placeholder="Enter 10-digit number"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="phone-pad"
+                value={phone}
+                onChangeText={setPhone}
+                maxLength={10}
+              />
+            </View>
+
+            <Button
+              title={loading ? 'Sending OTP...' : 'Send OTP'}
+              onPress={handleSendOtp}
+              variant="primary"
+              size="lg"
+              disabled={loading}
+              style={{ marginTop: 16 }}
             />
-          </View>
+
+            <View style={styles.orDividerRow}>
+              <View style={[styles.dividerLine, { backgroundColor: colors.cardBorder }]} />
+              <Text style={[styles.orText, { color: colors.textSecondary }]}>Or</Text>
+              <View style={[styles.dividerLine, { backgroundColor: colors.cardBorder }]} />
+            </View>
+
+            {/* Social Logins */}
+            <TouchableOpacity
+              style={[styles.socialButton, { borderColor: colors.cardBorder, backgroundColor: colors.surface }]}
+              onPress={() => handleSocialLogin('Google')}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.socialIcon}>🇬</Text>
+              <Text style={[styles.socialText, { color: colors.textPrimary }]}>Continue with Google</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.socialButton, { borderColor: colors.cardBorder, backgroundColor: colors.surface, marginTop: 10 }]}
+              onPress={() => handleSocialLogin('WhatsApp')}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.socialIcon}>💬</Text>
+              <Text style={[styles.socialText, { color: colors.textPrimary }]}>Continue with WhatsApp</Text>
+            </TouchableOpacity>
+          </>
         ) : (
-          <View style={styles.inputContainer}>
-            <TextInput
-              style={[styles.input, styles.otpInput]}
-              placeholder="••••••"
-              placeholderTextColor={COLORS.textMuted}
-              keyboardType="number-pad"
-              value={otp}
-              onChangeText={setOtp}
-              maxLength={6}
+          <>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Verification Code</Text>
+            <View style={[styles.inputBox, { borderColor: colors.cardBorder, backgroundColor: colors.surfaceLight }]}>
+              <TextInput
+                style={[styles.textInput, styles.otpCenter, { color: colors.primary }]}
+                placeholder="••••"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="number-pad"
+                value={otp}
+                onChangeText={setOtp}
+                maxLength={4}
+                autoFocus={true}
+              />
+            </View>
+
+            <Button
+              title={loading ? 'Verifying...' : 'Verify & Continue'}
+              onPress={handleVerifyOtp}
+              variant="primary"
+              size="lg"
+              disabled={loading}
+              style={{ marginTop: 16 }}
             />
-          </View>
-        )}
 
-        <Button
-          title={step === 'phone' ? 'Send OTP' : 'Verify & Continue'}
-          onPress={step === 'phone' ? handleSendOtp : handleVerifyOtp}
-          loading={loading}
-          size="lg"
-          style={styles.actionButton}
-        />
-
-        {step === 'phone' && (
-          <Button
-            title="Instant Demo Access (Pune Pilot)"
-            variant="outline"
-            onPress={() => {
-              loginDemoUser();
-              navigation.replace('MainTabs');
-            }}
-            style={styles.demoButton}
-          />
+            <TouchableOpacity onPress={() => setStep('phone')} style={styles.backLink}>
+              <Text style={[styles.backLinkText, { color: colors.primary }]}>← Change phone number</Text>
+            </TouchableOpacity>
+          </>
         )}
       </View>
 
-      <Text style={styles.disclaimer}>
-        By continuing, you agree to our Terms of Service & Privacy Policy in compliance with the Digital Personal Data Protection Act (DPDP), 2023.
+      <Text style={[styles.legalText, { color: colors.textSecondary }]}>
+        By continuing, you agree to our Terms & Privacy Policy
       </Text>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
-    padding: SPACING.xl,
     justifyContent: 'space-between',
+    paddingHorizontal: SPACING.lg,
+    paddingTop: 54,
+    paddingBottom: 30,
   },
-  header: {
-    marginTop: SPACING.xxl,
+  topSection: {
+    alignItems: 'center',
+    marginTop: 10,
   },
-  title: {
-    ...FONTS.heading,
+  logoBadge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#5426C9',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 4,
+    marginBottom: 12,
+  },
+  logoEmoji: {
+    fontSize: 32,
+  },
+  brandTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
   subtitle: {
-    ...FONTS.subheading,
-    marginTop: SPACING.xs,
+    fontSize: 14,
+    marginTop: 6,
   },
-  form: {
-    marginVertical: SPACING.xl,
+  card: {
+    padding: SPACING.lg,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1.5,
+    shadowColor: '#5426C9',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
   },
-  inputContainer: {
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
+    borderWidth: 1.5,
     borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-    paddingHorizontal: SPACING.md,
-    height: 56,
-    marginBottom: SPACING.lg,
+    paddingHorizontal: 12,
+    height: 52,
+  },
+  flagEmoji: {
+    fontSize: 18,
+    marginRight: 6,
   },
   countryCode: {
-    ...FONTS.semiBold,
-    color: COLORS.primaryLight,
-    marginRight: SPACING.sm,
+    fontSize: 15,
+    fontWeight: '700',
   },
-  input: {
+  inputDivider: {
+    width: 1,
+    height: 24,
+    marginHorizontal: 10,
+  },
+  textInput: {
     flex: 1,
-    color: COLORS.textPrimary,
     fontSize: 16,
+    fontWeight: '600',
   },
-  otpInput: {
+  otpCenter: {
     textAlign: 'center',
+    fontSize: 24,
     letterSpacing: 8,
-    fontSize: 22,
+    fontWeight: '800',
   },
-  actionButton: {
-    marginBottom: SPACING.md,
+  orDividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 18,
   },
-  demoButton: {
-    borderColor: COLORS.primary,
+  dividerLine: {
+    flex: 1,
+    height: 1,
   },
-  disclaimer: {
-    ...FONTS.caption,
+  orText: {
+    paddingHorizontal: 12,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  socialButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderRadius: RADIUS.md,
+    height: 48,
+  },
+  socialIcon: {
+    fontSize: 18,
+    marginRight: 10,
+  },
+  socialText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  backLink: {
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  backLinkText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  legalText: {
     textAlign: 'center',
+    fontSize: 12,
+    paddingHorizontal: 20,
     lineHeight: 16,
-    marginBottom: SPACING.md,
   },
 });

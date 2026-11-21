@@ -1,15 +1,16 @@
 import React from 'react';
-import { Text, View, StyleSheet, Platform } from 'react-native';
+import { Text, View, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useTheme, RADIUS, FONTS, SHADOWS } from '../theme';
 import { HomeScreen } from '../screens/HomeScreen';
+import { SearchResultsScreen } from '../screens/SearchResultsScreen';
 import { ActiveJourneyScreen } from '../screens/ActiveJourneyScreen';
-import { SafetyCentreScreen } from '../screens/SafetyCentreScreen';
+import { ChatScreen } from '../screens/ChatScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
-const TabIcon = ({
+const TabItem = ({
   label,
   icon,
   focused,
@@ -20,13 +21,24 @@ const TabIcon = ({
   focused: boolean;
   colors: any;
 }) => (
-  <View style={[styles.iconContainer, focused && [styles.activePill, { backgroundColor: colors.surfaceLight }]]}>
-    <Text style={[styles.iconText, { opacity: focused ? 1 : 0.65 }]}>{icon}</Text>
+  <View style={[styles.tabItemContainer, focused && styles.tabItemActive]}>
+    <View
+      style={[
+        styles.iconWrapper,
+        {
+          backgroundColor: focused ? colors.primary : 'transparent',
+        },
+      ]}
+    >
+      <Text style={[styles.iconText, { color: focused ? '#FFFFFF' : colors.textSecondary }]}>
+        {icon}
+      </Text>
+    </View>
     <Text
       style={[
         styles.tabLabel,
         {
-          color: focused ? colors.primaryLight : colors.textMuted,
+          color: focused ? colors.primary : colors.textSecondary,
           fontWeight: focused ? '700' : '500',
         },
       ]}
@@ -55,38 +67,47 @@ export const BottomTabNavigator = () => {
       }}
     >
       <Tab.Screen
-        name="Ride"
+        name="Home"
         component={HomeScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="Ride" icon="🚗" focused={focused} colors={colors} />
+            <TabItem label="Home" icon="🏠" focused={focused} colors={colors} />
           ),
         }}
       />
       <Tab.Screen
-        name="Activity"
+        name="Explore"
+        component={SearchResultsScreen}
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <TabItem label="Explore" icon="🔍" focused={focused} colors={colors} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="MyRides"
         component={ActiveJourneyScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="Activity" icon="📍" focused={focused} colors={colors} />
+            <TabItem label="My Rides" icon="📋" focused={focused} colors={colors} />
           ),
         }}
       />
       <Tab.Screen
-        name="Safety"
-        component={SafetyCentreScreen}
+        name="Chat"
+        component={ChatScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="Safety" icon="🛡️" focused={focused} colors={colors} />
+            <TabItem label="Chat" icon="💬" focused={focused} colors={colors} />
           ),
         }}
       />
       <Tab.Screen
-        name="Account"
+        name="Profile"
         component={UserProfileScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="Account" icon="👤" focused={focused} colors={colors} />
+            <TabItem label="Profile" icon="👤" focused={focused} colors={colors} />
           ),
         }}
       />
@@ -96,28 +117,33 @@ export const BottomTabNavigator = () => {
 
 const styles = StyleSheet.create({
   tabBar: {
-    height: Platform.OS === 'ios' ? 84 : 68,
+    height: Platform.OS === 'ios' ? 88 : 72,
     paddingTop: 8,
     paddingBottom: Platform.OS === 'ios' ? 24 : 10,
-    borderTopWidth: 1,
+    borderTopWidth: 1.5,
     elevation: 12,
   },
-  iconContainer: {
+  tabItemContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    minWidth: 58,
   },
-  activePill: {
-    paddingHorizontal: 16,
+  tabItemActive: {},
+  iconWrapper: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 3,
   },
   iconText: {
-    fontSize: 20,
-    marginBottom: 2,
+    fontSize: 18,
   },
   tabLabel: {
     fontSize: 11,
-    letterSpacing: 0.3,
+    marginTop: 1,
   },
 });

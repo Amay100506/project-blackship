@@ -56,7 +56,7 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
     try {
       await Share.share({
         message:
-          '🚗 Follow my live trip on Black Ship: https://blackship.mobility/track/live-trip-demo-token • Real-time GPS tracking with Pune corridor safety shield.',
+          '🚗 Follow my live trip on My White Ship: https://mywhiteship.com/track/live-trip-token • Real-time GPS tracking with 24/7 safety shield.',
         title: 'Track My Live Trip',
       });
     } catch {

@@ -1,112 +1,126 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, StatusBar } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { Card } from '../components/Card';
 import { Badge } from '../components/Badge';
 import { useRideStore } from '../store/useRideStore';
 
+const MONTHLY_CHART = [
+  { month: 'Jan', amount: 120, height: 35 },
+  { month: 'Feb', amount: 180, height: 50 },
+  { month: 'Mar', amount: 240, height: 65 },
+  { month: 'Apr', amount: 200, height: 55 },
+  { month: 'May', amount: 290, height: 80 },
+  { month: 'Jun', amount: 340, height: 95 },
+  { month: 'Jul', amount: 310, height: 85 },
+  { month: 'Aug', amount: 380, height: 105 },
+  { month: 'Sep', amount: 420, height: 115 },
+  { month: 'Oct', amount: 490, height: 130, isCurrent: true },
+];
+
 export const SavingsDashboardScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
-  const { savingsData } = useRideStore();
+  const { selectedCity } = useRideStore();
 
-  const data = savingsData || {
-    total_savings_inr: 4620,
-    total_rides: 42,
-    avg_savings_per_ride_inr: 110,
-    total_distance_shared_km: 320.5,
-    co2_saved_kg: 51.2,
-  };
+  const totalSaved = 2430;
+  const ridesCount = 28;
+  const co2Saved = 98;
 
-  const RECENT_SAVINGS = [
-    { date: 'Today, 9:15 AM', route: 'Wakad Chowk → Hinjewadi Ph 1', saved: 130, coRiders: 2, vehicle: '🚕 Cab' },
-    { date: 'Yesterday, 6:30 PM', route: 'Hinjewadi Ph 1 → Datta Mandir', saved: 125, coRiders: 2, vehicle: '🚕 Cab' },
-    { date: '19 Nov, 9:10 AM', route: 'Wakad Bridge → Infosys Circle', saved: 65, coRiders: 2, vehicle: '🛺 Auto' },
-    { date: '18 Nov, 6:45 PM', route: 'Hinjewadi Ph 2 → Wakad Chowk', saved: 110, coRiders: 3, vehicle: '🚗 Car' },
+  const RECENT_HISTORY = [
+    { id: '1', date: 'Today, 9:15 AM', route: 'Wakad → Hinjewadi Ph 1', saved: 125, vehicle: '🚙 Car' },
+    { id: '2', date: 'Yesterday, 6:30 PM', route: 'Hinjewadi Ph 1 → Datta Mandir', saved: 130, vehicle: '🚗 Cab' },
+    { id: '3', date: '20 Nov, 9:00 AM', route: 'Wakad Chowk → Infosys Ph 2', saved: 65, vehicle: '🛺 Auto' },
   ];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
       <Header
-        title="Savings & Impact"
-        subtitle="Pune Pilot Corridor Impact"
+        title="Your Savings"
+        subtitle={`${selectedCity.name} Commute Economy`}
         onBack={() => navigation.goBack()}
       />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Big Savings Hero Card */}
-        <Card variant="highlight" style={[styles.heroCard, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.heroLabel, { color: colors.textMuted }]}>LIFETIME PASSENGER SAVINGS</Text>
-          <Text style={[styles.heroAmount, { color: colors.success }]}>
-            ₹{data.total_savings_inr.toLocaleString('en-IN')}
+        {/* 1. HERO PURPLE SAVINGS CARD */}
+        <View style={[styles.heroCard, { backgroundColor: colors.primary }]}>
+          <Text style={styles.heroSubLabel}>TOTAL MONEY SAVED</Text>
+          <Text style={styles.heroAmount}>₹{totalSaved.toLocaleString('en-IN')}</Text>
+          <Text style={styles.heroTagline}>
+            By choosing shared intra-city commutes on My White Ship
           </Text>
-          <Text style={[styles.heroSub, { color: colors.textSecondary }]}>
-            Saved by coordinating everyday urban commutes
-          </Text>
+        </View>
 
-          <View style={[styles.heroRow, { borderTopColor: colors.cardBorder }]}>
-            <View style={styles.heroMetric}>
-              <Text style={[styles.heroMetricVal, { color: colors.textPrimary }]}>{data.total_rides}</Text>
-              <Text style={[styles.heroMetricLbl, { color: colors.textMuted }]}>RIDES SHARED</Text>
-            </View>
-            <View style={[styles.dividerVertical, { backgroundColor: colors.cardBorder }]} />
-            <View style={styles.heroMetric}>
-              <Text style={[styles.heroMetricVal, { color: colors.textPrimary }]}>₹{data.avg_savings_per_ride_inr}</Text>
-              <Text style={[styles.heroMetricLbl, { color: colors.textMuted }]}>AVG / RIDE</Text>
-            </View>
-            <View style={[styles.dividerVertical, { backgroundColor: colors.cardBorder }]} />
-            <View style={styles.heroMetric}>
-              <Text style={[styles.heroMetricVal, { color: colors.success }]}>{data.co2_saved_kg} kg</Text>
-              <Text style={[styles.heroMetricLbl, { color: colors.textMuted }]}>CO₂ AVOIDED</Text>
-            </View>
-          </View>
-        </Card>
+        {/* 2. TWO KEY STAT TILES: SHARED RIDES & CO2 REDUCED */}
+        <View style={styles.statsRow}>
+          <Card style={[styles.statTile, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+            <Text style={styles.statIcon}>🚗</Text>
+            <Text style={[styles.statNumber, { color: colors.textPrimary }]}>{ridesCount}</Text>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Shared Rides</Text>
+          </Card>
 
-        {/* Environmental & City Impact */}
-        <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>URBAN MOBILITY FOOTPRINT</Text>
-        <Card style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}>
-          <View style={styles.impactRow}>
-            <View style={[styles.impactIconBox, { backgroundColor: colors.surfaceLight }]}>
-              <Text style={{ fontSize: 24 }}>🌿</Text>
-            </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={[styles.impactTitle, { color: colors.textPrimary }]}>Cleaner Air in Hinjewadi</Text>
-              <Text style={[styles.impactSub, { color: colors.textSecondary }]}>
-                Your {data.total_rides} shared rides prevented an estimated {data.co2_saved_kg} kg of carbon emissions from single-occupant vehicles.
-              </Text>
-            </View>
+          <Card style={[styles.statTile, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+            <Text style={styles.statIcon}>🌱</Text>
+            <Text style={[styles.statNumber, { color: colors.success }]}>{co2Saved} kg</Text>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>CO₂ Reduced</Text>
+          </Card>
+        </View>
+
+        {/* 3. MONTHLY SAVINGS BAR CHART */}
+        <Card style={[styles.chartCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+          <View style={styles.chartHeader}>
+            <Text style={[styles.chartTitle, { color: colors.textPrimary }]}>Monthly Savings Trend</Text>
+            <Badge label="Growing" variant="success" size="sm" />
           </View>
 
-          <View style={[styles.divider, { backgroundColor: colors.cardBorder }]} />
-
-          <View style={styles.impactRow}>
-            <View style={[styles.impactIconBox, { backgroundColor: colors.surfaceLight }]}>
-              <Text style={{ fontSize: 24 }}>🚦</Text>
-            </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={[styles.impactTitle, { color: colors.textPrimary }]}>Decongested Peak Corridors</Text>
-              <Text style={[styles.impactSub, { color: colors.textSecondary }]}>
-                Pooled ~{data.total_distance_shared_km} km of travel along the congested Wakad-Hinjewadi IT route.
-              </Text>
-            </View>
-          </View>
-        </Card>
-
-        {/* Recent Rides Savings History */}
-        <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>RECENT SHARED RIDES</Text>
-        {RECENT_SAVINGS.map((item, idx) => (
-          <Card key={idx} style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}>
-            <View style={styles.rowBetween}>
-              <View>
-                <Text style={[styles.rideRoute, { color: colors.textPrimary }]}>{item.route}</Text>
-                <Text style={[styles.rideDate, { color: colors.textSecondary }]}>
-                  {item.date} • {item.vehicle} • {item.coRiders} Co-riders
+          <View style={styles.barsContainer}>
+            {MONTHLY_CHART.map((item, idx) => (
+              <View key={idx} style={styles.barCol}>
+                <View style={styles.barTrack}>
+                  <View
+                    style={[
+                      styles.barFill,
+                      {
+                        height: item.height,
+                        backgroundColor: item.isCurrent ? colors.primary : '#D5CCF5',
+                      },
+                    ]}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.barMonth,
+                    {
+                      color: item.isCurrent ? colors.primary : colors.textSecondary,
+                      fontWeight: item.isCurrent ? '700' : '500',
+                    },
+                  ]}
+                >
+                  {item.month}
                 </Text>
               </View>
-              <Badge label={`+₹${item.saved} Saved`} variant="success" />
+            ))}
+          </View>
+        </Card>
+
+        {/* 4. RECENT COMMUTE SAVINGS LIST */}
+        <Card style={[styles.historyCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+          <Text style={[styles.chartTitle, { color: colors.textPrimary, marginBottom: 12 }]}>
+            Recent Shared Trips
+          </Text>
+          {RECENT_HISTORY.map((item) => (
+            <View key={item.id} style={[styles.historyItem, { borderBottomColor: colors.cardBorder }]}>
+              <View style={styles.historyLeft}>
+                <Text style={[styles.historyRoute, { color: colors.textPrimary }]}>{item.route}</Text>
+                <Text style={[styles.historyDate, { color: colors.textSecondary }]}>
+                  {item.date} • {item.vehicle}
+                </Text>
+              </View>
+              <Text style={[styles.historySaved, { color: colors.success }]}>+₹{item.saved}</Text>
             </View>
-          </Card>
-        ))}
+          ))}
+        </Card>
       </ScrollView>
     </View>
   );
@@ -117,101 +131,132 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: SPACING.md,
-    paddingBottom: SPACING.xxl,
+    padding: SPACING.lg,
+    paddingBottom: 40,
   },
   heroCard: {
-    alignItems: 'center',
-    paddingVertical: SPACING.lg,
     borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+    shadowColor: '#5426C9',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 14,
+    elevation: 6,
   },
-  heroLabel: {
-    ...FONTS.caption,
+  heroSubLabel: {
+    color: '#E0D4FC',
+    fontSize: 11,
     fontWeight: '800',
-    fontSize: 10,
     letterSpacing: 1,
+    marginBottom: 4,
   },
   heroAmount: {
-    ...FONTS.heading,
-    fontSize: 44,
+    color: '#FFFFFF',
+    fontSize: 38,
+    fontWeight: '900',
     letterSpacing: -1,
-    marginTop: 4,
   },
-  heroSub: {
-    ...FONTS.caption,
-    fontSize: 11,
-    marginTop: 2,
-    marginBottom: SPACING.lg,
-  },
-  heroRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    width: '100%',
-    paddingTop: SPACING.md,
-    borderTopWidth: 1,
-  },
-  heroMetric: {
-    alignItems: 'center',
-  },
-  heroMetricVal: {
-    ...FONTS.bold,
-    fontSize: 16,
-  },
-  heroMetricLbl: {
-    ...FONTS.caption,
-    fontSize: 9,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  dividerVertical: {
-    width: 1,
-    height: 32,
-  },
-  sectionTitle: {
-    ...FONTS.caption,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginTop: SPACING.md,
-    marginBottom: SPACING.xs,
-  },
-  impactRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  impactIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  impactTitle: {
-    ...FONTS.semiBold,
-    fontSize: 14,
-  },
-  impactSub: {
-    ...FONTS.caption,
-    fontSize: 11,
-    marginTop: 2,
+  heroTagline: {
+    color: '#F0EBFF',
+    fontSize: 12,
+    marginTop: 6,
+    textAlign: 'center',
     lineHeight: 16,
   },
-  divider: {
-    height: 1,
-    marginVertical: SPACING.md,
+  statsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: SPACING.md,
   },
-  rowBetween: {
+  statTile: {
+    flex: 1,
+    padding: SPACING.md,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1.5,
+    alignItems: 'center',
+  },
+  statIcon: {
+    fontSize: 26,
+    marginBottom: 6,
+  },
+  statNumber: {
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  statLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  chartCard: {
+    padding: SPACING.md,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1.5,
+    marginBottom: SPACING.md,
+  },
+  chartHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 16,
   },
-  rideRoute: {
-    ...FONTS.semiBold,
-    fontSize: 14,
+  chartTitle: {
+    fontSize: 16,
+    fontWeight: '800',
   },
-  rideDate: {
-    ...FONTS.caption,
+  barsContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    height: 150,
+    paddingTop: 10,
+    paddingHorizontal: 4,
+  },
+  barCol: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  barTrack: {
+    height: 120,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  barFill: {
+    width: 14,
+    borderRadius: 7,
+  },
+  barMonth: {
+    fontSize: 10,
+    marginTop: 6,
+  },
+  historyCard: {
+    padding: SPACING.md,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1.5,
+  },
+  historyItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  historyLeft: {
+    flex: 1,
+  },
+  historyRoute: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  historyDate: {
     fontSize: 11,
     marginTop: 2,
+  },
+  historySaved: {
+    fontSize: 15,
+    fontWeight: '800',
+    marginLeft: 10,
   },
 });

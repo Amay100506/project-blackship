@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useEffect } from 'react';
-import { StyleSheet, View, Text, ActivityIndicator, Platform } from 'react-native';
+import React, { useMemo, useRef } from 'react';
+import { StyleSheet, View, Text, ActivityIndicator } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 export interface MapCoordinate {
@@ -14,7 +14,7 @@ export interface LiveInteractiveMapProps {
   driverLocation?: MapCoordinate;
   routePoints?: Array<[number, number]>;
   isTracking?: boolean;
-  vehicleType?: 'cab' | 'auto' | 'carpool' | 'moto';
+  vehicleType?: 'cab' | 'auto' | 'carpool' | 'moto' | 'car' | 'bike';
   height?: number;
   showNearbyDrivers?: boolean;
 }
@@ -36,8 +36,10 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
       case 'auto':
         return '🛺';
       case 'moto':
+      case 'bike':
         return '🛵';
       case 'carpool':
+      case 'car':
         return '🚙';
       default:
         return '🚗';
@@ -73,74 +75,73 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          html, body, #map { width: 100%; height: 100%; background: #0f141c; }
+          html, body, #map { width: 100%; height: 100%; background: #F5F1FF; }
           
-          /* Custom Marker Pins */
+          /* Custom Marker Pins - My White Ship Purple & Clean System */
           .pickup-pin {
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 32px;
-            height: 32px;
-            background: #10B981;
-            border: 3px solid #ffffff;
+            width: 34px;
+            height: 34px;
+            background: #5426C9;
+            border: 3px solid #FFFFFF;
             border-radius: 50%;
-            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.6);
+            box-shadow: 0 4px 14px rgba(84, 38, 201, 0.45);
             color: white;
-            font-size: 14px;
-            animation: pulse-ring 2s infinite;
+            font-size: 15px;
+            animation: pulse-ring 2.2s infinite;
           }
           .drop-pin {
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 32px;
-            height: 32px;
-            background: #EF4444;
-            border: 3px solid #ffffff;
+            width: 34px;
+            height: 34px;
+            background: #E85D75;
+            border: 3px solid #FFFFFF;
             border-radius: 50%;
-            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.6);
+            box-shadow: 0 4px 14px rgba(232, 93, 117, 0.45);
             color: white;
-            font-size: 14px;
+            font-size: 15px;
           }
           .driver-pin {
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 36px;
-            height: 36px;
-            background: #1E293B;
-            border: 2px solid #00E5FF;
+            width: 38px;
+            height: 38px;
+            background: #FFFFFF;
+            border: 2.5px solid #5426C9;
             border-radius: 50%;
-            box-shadow: 0 4px 14px rgba(0, 229, 255, 0.5);
-            font-size: 18px;
+            box-shadow: 0 4px 16px rgba(84, 38, 201, 0.35);
+            font-size: 20px;
             transition: all 0.5s ease-in-out;
           }
           .nearby-pin {
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 26px;
-            height: 26px;
-            background: rgba(30, 41, 59, 0.85);
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            width: 28px;
+            height: 28px;
+            background: #FFFFFF;
+            border: 1.5px solid #8255F5;
             border-radius: 50%;
-            font-size: 13px;
-            opacity: 0.85;
+            box-shadow: 0 2px 8px rgba(130, 85, 245, 0.25);
+            font-size: 14px;
           }
 
           @keyframes pulse-ring {
-            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+            0% { box-shadow: 0 0 0 0 rgba(84, 38, 201, 0.6); }
+            70% { box-shadow: 0 0 0 12px rgba(84, 38, 201, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(84, 38, 201, 0); }
           }
           
-          /* Custom Leaflet Dark Attribution & Controls */
           .leaflet-control-attribution { display: none !important; }
           .leaflet-bar a {
-            background-color: #1E293B !important;
-            color: #FFFFFF !important;
-            border-bottom: 1px solid #334155 !important;
+            background-color: #FFFFFF !important;
+            color: #5426C9 !important;
+            border-bottom: 1px solid #EAE5F3 !important;
           }
         </style>
       </head>
@@ -152,7 +153,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             attributionControl: false
           }).setView([${pickupLat}, ${pickupLon}], 14);
 
-          // Sleek Uber-style CartoDB Dark Matter basemap
+          // Clean, modern light CartoDB Voyager basemap
           L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
             maxZoom: 19,
             subdomains: 'abcd'
@@ -165,8 +166,8 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
           const pickupIcon = L.divIcon({
             className: 'custom-icon',
             html: '<div class="pickup-pin">📍</div>',
-            iconSize: [32, 32],
-            iconAnchor: [16, 16]
+            iconSize: [34, 34],
+            iconAnchor: [17, 17]
           });
           const pickupMarker = L.marker([${pickupLat}, ${pickupLon}], { icon: pickupIcon }).addTo(map);
 
@@ -176,8 +177,8 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             const dropIcon = L.divIcon({
               className: 'custom-icon',
               html: '<div class="drop-pin">🏁</div>',
-              iconSize: [32, 32],
-              iconAnchor: [16, 16]
+              iconSize: [34, 34],
+              iconAnchor: [17, 17]
             });
             dropMarker = L.marker([${dropLat}, ${dropLon}], { icon: dropIcon }).addTo(map);
           }
@@ -187,14 +188,13 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
           let polyline = null;
           if (rawRoute && rawRoute.length > 0) {
             polyline = L.polyline(rawRoute, {
-              color: '#00E5FF',
+              color: '#5426C9',
               weight: 5,
-              opacity: 0.9,
+              opacity: 0.95,
               lineCap: 'round',
               lineJoin: 'round'
             }).addTo(map);
 
-            // Fit map to show full route
             const bounds = L.latLngBounds([ [${pickupLat}, ${pickupLon}], [${dropLat}, ${dropLon}], ...rawRoute ]);
             map.fitBounds(bounds, { padding: [40, 40] });
           } else if (${hasDrop}) {
@@ -208,8 +208,8 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             const nearIcon = L.divIcon({
               className: 'custom-icon',
               html: '<div class="nearby-pin">' + veh.icon + '</div>',
-              iconSize: [26, 26],
-              iconAnchor: [13, 13]
+              iconSize: [28, 28],
+              iconAnchor: [14, 14]
             });
             L.marker([veh.lat, veh.lon], { icon: nearIcon }).addTo(map);
           });
@@ -222,13 +222,12 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             const driverIcon = L.divIcon({
               className: 'custom-icon',
               html: '<div class="driver-pin">${vehicleEmoji}</div>',
-              iconSize: [36, 36],
-              iconAnchor: [18, 18]
+              iconSize: [38, 38],
+              iconAnchor: [19, 19]
             });
             driverMarker = L.marker([driverLat, driverLon], { icon: driverIcon }).addTo(map);
           }
 
-          // Expose helper to update driver position smoothly
           window.updateDriverPosition = function(lat, lon) {
             if (driverMarker) {
               driverMarker.setLatLng([lat, lon]);
@@ -255,8 +254,8 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
         scalesPageToFit={true}
         renderLoading={() => (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="small" color="#00E5FF" />
-            <Text style={styles.loadingText}>Loading Pan-India Live Map...</Text>
+            <ActivityIndicator size="small" color="#5426C9" />
+            <Text style={styles.loadingText}>Loading Interactive Route Map...</Text>
           </View>
         )}
       />
@@ -267,15 +266,15 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    borderRadius: 16,
+    borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: '#0F172A',
-    borderWidth: 1,
-    borderColor: '#334155',
+    backgroundColor: '#F5F1FF',
+    borderWidth: 1.5,
+    borderColor: '#EAE5F3',
   },
   webView: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F5F1FF',
   },
   loadingContainer: {
     position: 'absolute',
@@ -283,14 +282,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F5F1FF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   loadingText: {
     marginTop: 8,
     fontSize: 12,
-    color: '#94A3B8',
-    fontWeight: '500',
+    color: '#77718A',
+    fontWeight: '600',
   },
 });

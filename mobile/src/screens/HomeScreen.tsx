@@ -11,6 +11,7 @@ import {
   Alert,
   Dimensions,
   Platform,
+  StatusBar,
 } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { LiveInteractiveMap } from '../components/LiveInteractiveMap';
@@ -28,6 +29,15 @@ import {
 } from '../services/indiaLocationService';
 
 const { width, height: screenHeight } = Dimensions.get('window');
+
+interface VehicleCategory {
+  id: 'bike' | 'auto' | 'car' | 'cab';
+  name: string;
+  icon: string;
+  savingsBadge: string;
+  eta: string;
+  fare: number;
+}
 
 export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, isDark } = useTheme();
@@ -47,23 +57,63 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     triggerSos,
   } = useRideStore();
 
-  // Modals state
+  const [activeMode, setActiveMode] = useState<'find' | 'offer'>('find');
+  const [selectedVehicle, setSelectedVehicle] = useState<'bike' | 'auto' | 'car' | 'cab'>('car');
   const [cityModalVisible, setCityModalVisible] = useState(false);
   const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [activeSearchType, setActiveSearchType] = useState<'pickup' | 'dropoff'>('dropoff');
   const [searchQuery, setSearchQuery] = useState('');
-  const [bookingInProgress, setBookingInProgress] = useState(false);
+  const [isSearchingRides, setIsSearchingRides] = useState(false);
 
-  // Dynamic Fares calculated from actual distance
-  const vehicleEstimates = useMemo(() => {
-    return calculateFares(tripDistanceKm);
+  // Dynamic Fares based on distance
+  const vehicleCategories: VehicleCategory[] = useMemo(() => {
+    const estimates = calculateFares(tripDistanceKm);
+    const cab = estimates.find((e) => e.id === 'cab') || estimates[0];
+    const auto = estimates.find((e) => e.id === 'shared_auto') || estimates[1];
+    const car = estimates.find((e) => e.id === 'carpool') || estimates[3];
+    const moto = estimates.find((e) => e.id === 'moto') || estimates[4];
+
+    return [
+      {
+        id: 'bike',
+        name: 'Bike / Scooter',
+        icon: '🛵',
+        savingsBadge: 'Save 45%',
+        eta: '2 min',
+        fare: moto.fareRupees,
+      },
+      {
+        id: 'auto',
+        name: 'Auto',
+        icon: '🛺',
+        savingsBadge: 'Save 40%',
+        eta: '3 min',
+        fare: auto.fareRupees,
+      },
+      {
+        id: 'car',
+        name: 'Car',
+        icon: '🚙',
+        savingsBadge: 'Save 60%',
+        eta: '4 min',
+        fare: car.fareRupees,
+      },
+      {
+        id: 'cab',
+        name: 'Cab',
+        icon: '🚗',
+        savingsBadge: 'Save 35%',
+        eta: '3 min',
+        fare: cab.fareRupees,
+      },
+    ];
   }, [tripDistanceKm]);
 
-  const selectedTierData = useMemo(() => {
-    return vehicleEstimates.find((v) => v.id === selectedVehicleTier) || vehicleEstimates[0];
-  }, [vehicleEstimates, selectedVehicleTier]);
+  const activeVehicleData = useMemo(() => {
+    return vehicleCategories.find((v) => v.id === selectedVehicle) || vehicleCategories[2];
+  }, [vehicleCategories, selectedVehicle]);
 
-  // Route points for map polyline
+  // Route coordinates for interactive map
   const routePoints = useMemo(() => {
     if (!dropoffLocation) return [];
     return generateRoutePoints(
@@ -72,18 +122,11 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     );
   }, [pickupLocation, dropoffLocation]);
 
-  // Search results
+  // Search Results
   const searchResults = useMemo(() => {
     return searchPanIndiaPlaces(searchQuery, selectedCity.name);
   }, [searchQuery, selectedCity]);
 
-  // Handle City Selection
-  const handleSelectCity = (city: CityOption) => {
-    setSelectedCity(city);
-    setCityModalVisible(false);
-  };
-
-  // Handle Location Selection
   const handleSelectLocation = (loc: LocationItem) => {
     if (activeSearchType === 'pickup') {
       setPickupLocation(loc);
@@ -94,77 +137,114 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     setSearchQuery('');
   };
 
-  // 1-Tap Booking Execution
-  const handleConfirmRide = () => {
+  const handleSearchSharedRides = () => {
     if (!dropoffLocation) {
       setActiveSearchType('dropoff');
       setSearchModalVisible(true);
       return;
     }
-
-    setBookingInProgress(true);
+    setIsSearchingRides(true);
     setTimeout(() => {
-      confirmBooking(selectedTierData.id, selectedTierData.fareRupees);
-      setBookingInProgress(false);
-      navigation.navigate('Activity');
-    }, 1200);
-  };
-
-  const handleSosPress = () => {
-    Alert.alert(
-      '🚨 Pan-India Emergency SOS',
-      `Trigger emergency alert in ${selectedCity.name}? This will notify your emergency contacts and police control room (112).`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'ACTIVATE SOS',
-          style: 'destructive',
-          onPress: () => {
-            triggerSos();
-            navigation.navigate('Safety');
-          },
-        },
-      ]
-    );
+      setIsSearchingRides(false);
+      navigation.navigate('SearchResults', {
+        pickup: pickupLocation,
+        dropoff: dropoffLocation,
+        vehicle: selectedVehicle,
+      });
+    }, 400);
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* 1. TOP UBER-STYLE FLOATING BAR */}
-      <View style={[styles.topBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        {/* City Selector Pill */}
-        <TouchableOpacity
-          style={[styles.cityPill, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}
-          onPress={() => setCityModalVisible(true)}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.cityFlag}>🇮🇳</Text>
-          <Text style={[styles.cityName, { color: colors.text }]}>{selectedCity.name}</Text>
-          <Text style={[styles.dropdownChevron, { color: colors.textSecondary }]}>▾</Text>
-        </TouchableOpacity>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
 
-        {/* User Rating & SOS Pill */}
-        <View style={styles.topRightActions}>
-          <View style={[styles.ratingPill, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
-            <Text style={styles.starIcon}>★</Text>
-            <Text style={[styles.ratingText, { color: colors.text }]}>
-              {currentUser?.avg_rating ? currentUser.avg_rating.toFixed(2) : '4.95'}
-            </Text>
+      {/* 1. TOP HEADER: BRAND LOGO + PROFILE + NOTIFICATION */}
+      <View style={[styles.topHeader, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }]}>
+        <View style={styles.brandContainer}>
+          <View style={[styles.logoIconBox, { backgroundColor: colors.primary }]}>
+            <Text style={styles.logoIcon}>⛵</Text>
           </View>
+          <View>
+            <Text style={[styles.brandTitle, { color: colors.primary }]}>My White Ship</Text>
+            <TouchableOpacity
+              style={styles.citySelectorRow}
+              onPress={() => setCityModalVisible(true)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.cityText, { color: colors.textSecondary }]}>
+                {selectedCity.name}
+              </Text>
+              <Text style={[styles.cityDropdownChevron, { color: colors.primary }]}> ▾</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
 
-          <TouchableOpacity style={styles.sosButton} onPress={handleSosPress} activeOpacity={0.8}>
-            <Text style={styles.sosText}>🚨 SOS</Text>
+        <View style={styles.headerRightActions}>
+          <TouchableOpacity
+            style={[styles.headerIconButton, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
+            onPress={() => navigation.navigate('SafetyCentre')}
+          >
+            <Text style={styles.headerIconEmoji}>🛡️</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.headerIconButton, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
+            onPress={() => navigation.navigate('Profile')}
+          >
+            <Text style={styles.headerIconEmoji}>👤</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       <ScrollView
-        style={styles.scrollContent}
-        contentContainerStyle={styles.scrollContentContainer}
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollAreaContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 2. REAL INTERACTIVE LEAFLET / OSM LIVE MAP */}
-        <View style={styles.mapWrapper}>
+        {/* 2. DUAL MODE TABS: FIND A SHARED RIDE vs OFFER A RIDE */}
+        <View style={styles.modeTabsWrapper}>
+          <View style={[styles.modeTabsContainer, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+            <TouchableOpacity
+              style={[
+                styles.modeTab,
+                activeMode === 'find' && [styles.modeTabActive, { backgroundColor: colors.primary }],
+              ]}
+              onPress={() => setActiveMode('find')}
+            >
+              <Text
+                style={[
+                  styles.modeTabText,
+                  { color: activeMode === 'find' ? '#FFFFFF' : colors.textSecondary },
+                ]}
+              >
+                🔍 Find a Shared Ride
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.modeTab,
+                activeMode === 'offer' && [styles.modeTabActive, { backgroundColor: colors.primary }],
+              ]}
+              onPress={() => {
+                setActiveMode('offer');
+                navigation.navigate('CreateJourney');
+              }}
+            >
+              <Text
+                style={[
+                  styles.modeTabText,
+                  { color: activeMode === 'offer' ? '#FFFFFF' : colors.textSecondary },
+                ]}
+              >
+                🚗 Offer a Ride
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* 3. INTERACTIVE MAP SECTION */}
+        <View style={styles.mapContainer}>
           <LiveInteractiveMap
             pickup={{
               latitude: pickupLocation.latitude,
@@ -181,200 +261,193 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                 : undefined
             }
             routePoints={routePoints}
-            vehicleType={
-              selectedTierData.id === 'shared_auto'
-                ? 'auto'
-                : selectedTierData.id === 'moto'
-                ? 'moto'
-                : selectedTierData.id === 'carpool'
-                ? 'carpool'
-                : 'cab'
-            }
-            height={260}
+            vehicleType={selectedVehicle}
+            height={240}
             showNearbyDrivers={true}
           />
 
-          {/* Floating Density Badge */}
-          <View style={styles.floatingDensityPill}>
-            <View style={styles.greenPulseDot} />
-            <Text style={styles.densityText}>
-              {selectedCity.name} Live Commuters Active • {tripEtaMinutes} min trip
+          <View style={styles.liveIndicatorBadge}>
+            <View style={styles.liveGreenPulse} />
+            <Text style={styles.liveIndicatorText}>
+              Live Commuters in {selectedCity.name} • {tripEtaMinutes} mins route
             </Text>
           </View>
         </View>
 
-        {/* 3. UBER-STYLE "WHERE TO?" SEARCH CARD */}
-        <Card style={[styles.searchCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {/* 4. BOTTOM FLOATING SEARCH PANEL */}
+        <Card style={[styles.searchPanelCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+          <Text style={[styles.searchPanelTitle, { color: colors.textPrimary }]}>
+            Where are you going?
+          </Text>
+
           {/* Pickup Row */}
           <TouchableOpacity
-            style={styles.locationRow}
+            style={styles.locationInputRow}
             onPress={() => {
               setActiveSearchType('pickup');
               setSearchModalVisible(true);
             }}
-            activeOpacity={0.7}
           >
-            <View style={styles.greenDot} />
-            <View style={styles.locationInput}>
-              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>PICKUP POINT</Text>
-              <Text style={[styles.inputValue, { color: colors.text }]} numberOfLines={1}>
+            <View style={[styles.dotMarker, { backgroundColor: colors.primary }]} />
+            <View style={styles.locationInputTexts}>
+              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>FROM</Text>
+              <Text style={[styles.inputValue, { color: colors.textPrimary }]} numberOfLines={1}>
                 {pickupLocation.name}
               </Text>
             </View>
-            <Text style={[styles.changeLink, { color: colors.primary }]}>Change</Text>
+            <Text style={[styles.editPrompt, { color: colors.primary }]}>Change</Text>
           </TouchableOpacity>
 
-          <View style={[styles.rowDivider, { backgroundColor: colors.border }]} />
+          <View style={[styles.inputSeparator, { backgroundColor: colors.cardBorder }]} />
 
-          {/* Dropoff Row */}
+          {/* Destination Row */}
           <TouchableOpacity
-            style={styles.locationRow}
+            style={styles.locationInputRow}
             onPress={() => {
               setActiveSearchType('dropoff');
               setSearchModalVisible(true);
             }}
-            activeOpacity={0.7}
           >
-            <View style={styles.redSquare} />
-            <View style={styles.locationInput}>
-              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>DESTINATION</Text>
+            <View style={[styles.dotMarker, { backgroundColor: colors.danger }]} />
+            <View style={styles.locationInputTexts}>
+              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>TO</Text>
               <Text
                 style={[
                   styles.inputValue,
-                  { color: dropoffLocation ? colors.text : colors.textSecondary },
+                  { color: dropoffLocation ? colors.textPrimary : colors.textMuted },
                 ]}
                 numberOfLines={1}
               >
-                {dropoffLocation ? dropoffLocation.name : 'Where to in ' + selectedCity.name + '?'}
+                {dropoffLocation ? dropoffLocation.name : 'Enter destination...'}
               </Text>
             </View>
-            <View style={[styles.searchPillButton, { backgroundColor: colors.primary }]}>
-              <Text style={styles.searchPillText}>🔍 Search</Text>
+            <View style={[styles.searchIconPill, { backgroundColor: colors.surfaceLight }]}>
+              <Text style={{ fontSize: 13 }}>🔍</Text>
             </View>
           </TouchableOpacity>
 
-          {/* Quick Shortcuts */}
-          <View style={styles.shortcutRow}>
+          {/* Quick Shortcuts: Home, Work, Airport */}
+          <View style={styles.shortcutsRow}>
             <TouchableOpacity
-              style={[styles.shortcutPill, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' }]}
+              style={[styles.shortcutChip, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
               onPress={() => {
-                const work = searchPanIndiaPlaces('Campus', selectedCity.name)[0] || searchPanIndiaPlaces('Park', selectedCity.name)[0];
+                const work = searchPanIndiaPlaces('Park', selectedCity.name)[0] || searchPanIndiaPlaces('Campus', selectedCity.name)[0];
                 if (work) setDropoffLocation(work);
               }}
             >
-              <Text style={styles.shortcutIcon}>💼</Text>
-              <Text style={[styles.shortcutText, { color: colors.text }]}>Work</Text>
+              <Text style={styles.shortcutEmoji}>💼</Text>
+              <Text style={[styles.shortcutLabel, { color: colors.textPrimary }]}>Work</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.shortcutPill, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' }]}
+              style={[styles.shortcutChip, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
               onPress={() => {
                 const airport = searchPanIndiaPlaces('Airport', selectedCity.name)[0];
                 if (airport) setDropoffLocation(airport);
               }}
             >
-              <Text style={styles.shortcutIcon}>✈️</Text>
-              <Text style={[styles.shortcutText, { color: colors.text }]}>Airport</Text>
+              <Text style={styles.shortcutEmoji}>✈️</Text>
+              <Text style={[styles.shortcutLabel, { color: colors.textPrimary }]}>Airport</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.shortcutPill, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' }]}
+              style={[styles.shortcutChip, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
               onPress={() => {
-                const transit = searchPanIndiaPlaces('Station', selectedCity.name)[0] || searchPanIndiaPlaces('Metro', selectedCity.name)[0];
-                if (transit) setDropoffLocation(transit);
+                const metro = searchPanIndiaPlaces('Metro', selectedCity.name)[0] || searchPanIndiaPlaces('Station', selectedCity.name)[0];
+                if (metro) setDropoffLocation(metro);
               }}
             >
-              <Text style={styles.shortcutIcon}>🚆</Text>
-              <Text style={[styles.shortcutText, { color: colors.text }]}>Station</Text>
+              <Text style={styles.shortcutEmoji}>🚆</Text>
+              <Text style={[styles.shortcutLabel, { color: colors.textPrimary }]}>Station</Text>
             </TouchableOpacity>
           </View>
         </Card>
 
-        {/* 4. VEHICLE TIER SELECTION (UBER / LYFT CAROUSEL) */}
+        {/* 5. VEHICLE SELECTION CAROUSEL (BIKE, AUTO, CAR, CAB) */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Choose a Ride</Text>
-          <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            Choose Ride Type
+          </Text>
+          <Text style={[styles.sectionSub, { color: colors.textSecondary }]}>
             {tripDistanceKm} km • ~{tripEtaMinutes} mins
           </Text>
         </View>
 
-        <View style={styles.tierContainer}>
-          {vehicleEstimates.map((tier) => {
-            const isSelected = selectedTierData.id === tier.id;
+        <View style={styles.vehicleGrid}>
+          {vehicleCategories.map((cat) => {
+            const isSelected = selectedVehicle === cat.id;
             return (
               <TouchableOpacity
-                key={tier.id}
+                key={cat.id}
                 style={[
-                  styles.tierCard,
+                  styles.vehicleCard,
                   {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? '#1E293B'
-                        : '#EFF6FF'
-                      : colors.surface,
-                    borderColor: isSelected ? colors.primary : colors.border,
+                    backgroundColor: isSelected ? '#FFFFFF' : colors.surface,
+                    borderColor: isSelected ? colors.primary : colors.cardBorder,
+                    borderWidth: isSelected ? 2 : 1.5,
                   },
                 ]}
-                onPress={() => setSelectedVehicleTier(tier.id)}
+                onPress={() => setSelectedVehicle(cat.id)}
                 activeOpacity={0.8}
               >
-                <View style={styles.tierTopRow}>
-                  <Text style={styles.tierIcon}>{tier.icon}</Text>
-                  <View style={styles.tierInfo}>
-                    <View style={styles.tierTitleRow}>
-                      <Text style={[styles.tierName, { color: colors.text }]}>{tier.name}</Text>
-                      <Text style={[styles.tierCapacity, { color: colors.textSecondary }]}>
-                        {tier.capacity}
-                      </Text>
-                    </View>
-                    <Text style={[styles.tierDescription, { color: colors.textSecondary }]}>
-                      {tier.description}
+                <View style={styles.vehicleHeaderRow}>
+                  <Text style={styles.vehicleEmoji}>{cat.icon}</Text>
+                  <View style={[styles.savingsBadge, { backgroundColor: colors.successLight }]}>
+                    <Text style={[styles.savingsBadgeText, { color: colors.success }]}>
+                      {cat.savingsBadge}
                     </Text>
-                  </View>
-                  <View style={styles.tierPriceBox}>
-                    <Text style={[styles.tierPrice, { color: colors.text }]}>
-                      ₹{tier.fareRupees}
-                    </Text>
-                    {tier.savingsRupees > 0 && (
-                      <Text style={styles.tierOriginalPrice}>₹{tier.originalFareRupees}</Text>
-                    )}
                   </View>
                 </View>
 
-                {tier.badge && (
-                  <View style={styles.tierBadgeRow}>
-                    <Badge
-                      label={tier.badge}
-                      variant={tier.id === 'women_only' ? 'danger' : 'success'}
-                      size="sm"
-                    />
-                    <Text style={[styles.tierEta, { color: colors.textSecondary }]}>
-                      • {tier.etaMins} mins away
-                    </Text>
-                  </View>
-                )}
+                <Text style={[styles.vehicleName, { color: colors.textPrimary }]}>
+                  {cat.name}
+                </Text>
+
+                <View style={styles.vehicleBottomRow}>
+                  <Text style={[styles.vehicleFare, { color: colors.primary }]}>
+                    ₹{cat.fare}
+                  </Text>
+                  <Text style={[styles.vehicleEta, { color: colors.textSecondary }]}>
+                    {cat.eta}
+                  </Text>
+                </View>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        {/* 5. ONE-TAP INSTANT BOOKING BUTTON */}
-        <View style={styles.actionSection}>
+        {/* 6. PRIMARY SEARCH / BOOK ACTION BUTTON */}
+        <View style={styles.bottomActionBox}>
           <Button
             title={
-              bookingInProgress
-                ? 'Finding Best Match & Route...'
-                : `Confirm ${selectedTierData.name} • ₹${selectedTierData.fareRupees}`
+              isSearchingRides
+                ? 'Matching Shared Commuters...'
+                : `Find Shared ${activeVehicleData.name} • ₹${activeVehicleData.fare}`
             }
-            onPress={handleConfirmRide}
+            onPress={handleSearchSharedRides}
             variant="primary"
             size="lg"
-            disabled={bookingInProgress}
+            disabled={isSearchingRides}
           />
         </View>
+
+        {/* 7. SHARE A RIDE PROMO BANNER */}
+        <Card style={[styles.promoCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+          <View style={styles.promoIconCol}>
+            <Text style={{ fontSize: 28 }}>🌱</Text>
+          </View>
+          <View style={styles.promoTextCol}>
+            <Text style={[styles.promoTitle, { color: colors.textPrimary }]}>
+              Share a Ride. Save More.
+            </Text>
+            <Text style={[styles.promoDesc, { color: colors.textSecondary }]}>
+              Every shared trip cuts traffic congestion and saves up to ₹3,500 every month on commute.
+            </Text>
+          </View>
+        </Card>
       </ScrollView>
 
-      {/* 6. PAN-INDIA CITY SELECTOR MODAL */}
+      {/* CITY SELECTOR MODAL */}
       <Modal
         visible={cityModalVisible}
         animationType="slide"
@@ -382,49 +455,47 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         onRequestClose={() => setCityModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.cityModalContent, { backgroundColor: colors.surface }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>
-                Select City in India
+          <View style={[styles.cityModalSheet, { backgroundColor: colors.surface }]}>
+            <View style={styles.modalSheetHeader}>
+              <Text style={[styles.modalSheetTitle, { color: colors.textPrimary }]}>
+                Select City
               </Text>
               <TouchableOpacity onPress={() => setCityModalVisible(false)}>
-                <Text style={[styles.closeIcon, { color: colors.textSecondary }]}>✕</Text>
+                <Text style={[styles.modalCloseText, { color: colors.textSecondary }]}>✕</Text>
               </TouchableOpacity>
             </View>
-            <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
-              Black Ship covers major tech and urban corridors nationwide
+            <Text style={[styles.modalSheetSubtitle, { color: colors.textSecondary }]}>
+              My White Ship covers major metropolitan and IT commute corridors
             </Text>
 
             <FlatList
               data={SUPPORTED_INDIAN_CITIES}
               keyExtractor={(item) => item.id}
-              showsVerticalScrollIndicator={false}
               renderItem={({ item }) => {
                 const isCurrent = selectedCity.id === item.id;
                 return (
                   <TouchableOpacity
                     style={[
-                      styles.cityListItem,
+                      styles.cityRowItem,
                       {
-                        backgroundColor: isCurrent
-                          ? isDark
-                            ? '#1E293B'
-                            : '#EFF6FF'
-                          : 'transparent',
-                        borderColor: isCurrent ? colors.primary : colors.border,
+                        backgroundColor: isCurrent ? colors.surfaceLight : 'transparent',
+                        borderColor: isCurrent ? colors.primary : colors.cardBorder,
                       },
                     ]}
-                    onPress={() => handleSelectCity(item)}
+                    onPress={() => {
+                      setSelectedCity(item);
+                      setCityModalVisible(false);
+                    }}
                   >
                     <View>
-                      <Text style={[styles.cityItemName, { color: colors.text }]}>
+                      <Text style={[styles.cityRowName, { color: colors.textPrimary }]}>
                         {item.name}, {item.state}
                       </Text>
-                      <Text style={[styles.cityItemTagline, { color: colors.textSecondary }]}>
+                      <Text style={[styles.cityRowTagline, { color: colors.textSecondary }]}>
                         {item.tagline}
                       </Text>
                     </View>
-                    {isCurrent && <Text style={styles.selectedCheckmark}>✓</Text>}
+                    {isCurrent && <Text style={[styles.checkMark, { color: colors.primary }]}>✓</Text>}
                   </TouchableOpacity>
                 );
               }}
@@ -433,7 +504,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         </View>
       </Modal>
 
-      {/* 7. PAN-INDIA LOCATION SEARCH MODAL */}
+      {/* LOCATION SEARCH MODAL */}
       <Modal
         visible={searchModalVisible}
         animationType="slide"
@@ -441,39 +512,37 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         onRequestClose={() => setSearchModalVisible(false)}
       >
         <View style={[styles.searchModalScreen, { backgroundColor: colors.background }]}>
-          <View style={[styles.searchModalHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-            <TouchableOpacity onPress={() => setSearchModalVisible(false)} style={styles.backButton}>
-              <Text style={[styles.backText, { color: colors.text }]}>←</Text>
+          <View style={[styles.searchModalTopBar, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }]}>
+            <TouchableOpacity onPress={() => setSearchModalVisible(false)} style={styles.backTouch}>
+              <Text style={[styles.backArrow, { color: colors.textPrimary }]}>←</Text>
             </TouchableOpacity>
-            <Text style={[styles.searchModalTitle, { color: colors.text }]}>
-              {activeSearchType === 'pickup' ? 'Select Pickup Location' : 'Where To?'}
+            <Text style={[styles.searchModalHeadText, { color: colors.textPrimary }]}>
+              {activeSearchType === 'pickup' ? 'Choose Pickup Point' : 'Where are you going?'}
             </Text>
           </View>
 
-          {/* Search Input Bar */}
-          <View style={[styles.searchInputContainer, { backgroundColor: colors.surface }]}>
+          <View style={[styles.searchFieldBox, { backgroundColor: colors.surface }]}>
             <TextInput
-              style={[styles.searchInputField, { color: colors.text, backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}
-              placeholder={`Search places, tech parks, metro stations in ${selectedCity.name}...`}
-              placeholderTextColor={colors.textSecondary}
+              style={[styles.searchTextInput, { backgroundColor: colors.surfaceLight, color: colors.textPrimary }]}
+              placeholder={`Search landmarks, tech parks in ${selectedCity.name}...`}
+              placeholderTextColor={colors.textMuted}
               value={searchQuery}
               onChangeText={setSearchQuery}
               autoFocus={true}
             />
           </View>
 
-          {/* Search Results List */}
           <FlatList
             data={searchResults}
             keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.resultsList}
+            contentContainerStyle={styles.searchResultList}
             renderItem={({ item }) => (
               <TouchableOpacity
-                style={[styles.resultItem, { borderBottomColor: colors.border }]}
+                style={[styles.searchResultRow, { borderBottomColor: colors.cardBorder }]}
                 onPress={() => handleSelectLocation(item)}
               >
-                <View style={styles.resultPinIcon}>
-                  <Text style={styles.pinEmoji}>
+                <View style={[styles.categoryIconWrap, { backgroundColor: colors.surfaceLight }]}>
+                  <Text style={{ fontSize: 16 }}>
                     {item.category === 'office'
                       ? '🏢'
                       : item.category === 'airport'
@@ -483,9 +552,11 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                       : '📍'}
                   </Text>
                 </View>
-                <View style={styles.resultDetails}>
-                  <Text style={[styles.resultName, { color: colors.text }]}>{item.name}</Text>
-                  <Text style={[styles.resultAddress, { color: colors.textSecondary }]} numberOfLines={1}>
+                <View style={styles.searchResultTexts}>
+                  <Text style={[styles.resultPlaceName, { color: colors.textPrimary }]}>
+                    {item.name}
+                  </Text>
+                  <Text style={[styles.resultPlaceAddr, { color: colors.textSecondary }]} numberOfLines={1}>
                     {item.address}, {item.city}
                   </Text>
                 </View>
@@ -502,176 +573,207 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  topBar: {
+  topHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: SPACING.lg,
     paddingTop: Platform.OS === 'ios' ? 50 : 20,
-    paddingBottom: SPACING.sm,
-    borderBottomWidth: 1,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1.5,
   },
-  cityPill: {
+  brandContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADIUS.full,
   },
-  cityFlag: {
+  logoIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+    shadowColor: '#5426C9',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  logoIcon: {
+    fontSize: 20,
+  },
+  brandTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+  },
+  citySelectorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 1,
+  },
+  cityText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  cityDropdownChevron: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerIconButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerIconEmoji: {
     fontSize: 16,
-    marginRight: 6,
   },
-  cityName: {
-    fontSize: 15,
-    fontWeight: '700',
+  scrollArea: {
+    flex: 1,
   },
-  dropdownChevron: {
-    fontSize: 12,
-    marginLeft: 6,
+  scrollAreaContent: {
+    paddingBottom: 40,
   },
-  topRightActions: {
+  modeTabsWrapper: {
+    paddingHorizontal: SPACING.lg,
+    marginTop: SPACING.sm,
+  },
+  modeTabsContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-  },
-  ratingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
     borderRadius: RADIUS.full,
-    marginRight: 8,
+    padding: 4,
+    borderWidth: 1.5,
   },
-  starIcon: {
-    fontSize: 12,
-    color: '#EAB308',
-    marginRight: 4,
+  modeTab: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: RADIUS.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  ratingText: {
+  modeTabActive: {
+    shadowColor: '#5426C9',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  modeTabText: {
     fontSize: 13,
     fontWeight: '700',
   },
-  sosButton: {
-    backgroundColor: '#DC2626',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: RADIUS.full,
-  },
-  sosText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 12,
-  },
-  scrollContent: {
-    flex: 1,
-  },
-  scrollContentContainer: {
-    paddingBottom: 40,
-  },
-  mapWrapper: {
+  mapContainer: {
     position: 'relative',
-    marginHorizontal: SPACING.md,
+    marginHorizontal: SPACING.lg,
     marginTop: SPACING.sm,
   },
-  floatingDensityPill: {
+  liveIndicatorBadge: {
     position: 'absolute',
     bottom: 12,
     left: 12,
     right: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: '#EAE5F3',
   },
-  greenPulseDot: {
+  liveGreenPulse: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#10B981',
+    backgroundColor: '#26B887',
     marginRight: 8,
   },
-  densityText: {
-    color: '#E2E8F0',
+  liveIndicatorText: {
+    color: '#211936',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  searchCard: {
-    marginHorizontal: SPACING.md,
+  searchPanelCard: {
+    marginHorizontal: SPACING.lg,
     marginTop: SPACING.sm,
     padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1.5,
   },
-  locationRow: {
+  searchPanelTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    marginBottom: 12,
+  },
+  locationInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 4,
   },
-  greenDot: {
+  dotMarker: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#10B981',
     marginRight: 12,
   },
-  redSquare: {
-    width: 10,
-    height: 10,
-    backgroundColor: '#EF4444',
-    marginRight: 12,
-  },
-  locationInput: {
+  locationInputTexts: {
     flex: 1,
   },
   inputLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
   inputValue: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
     marginTop: 2,
   },
-  changeLink: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  searchPillButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: RADIUS.full,
-  },
-  searchPillText: {
-    color: '#000000',
+  editPrompt: {
     fontSize: 12,
     fontWeight: '700',
   },
-  rowDivider: {
+  searchIconPill: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  inputSeparator: {
     height: 1,
     marginVertical: 10,
     marginLeft: 22,
   },
-  shortcutRow: {
+  shortcutsRow: {
     flexDirection: 'row',
-    marginTop: 12,
-    paddingTop: 8,
+    gap: 8,
+    marginTop: 14,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F0EBFF',
   },
-  shortcutPill: {
+  shortcutChip: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: RADIUS.full,
-    marginRight: 8,
+    borderWidth: 1,
   },
-  shortcutIcon: {
+  shortcutEmoji: {
     fontSize: 13,
-    marginRight: 6,
+    marginRight: 5,
   },
-  shortcutText: {
+  shortcutLabel: {
     fontSize: 12,
     fontWeight: '600',
   },
@@ -679,196 +781,210 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: SPACING.lg,
     marginTop: SPACING.md,
     marginBottom: SPACING.xs,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
   },
-  sectionSubtitle: {
-    fontSize: 13,
+  sectionSub: {
+    fontSize: 12,
     fontWeight: '600',
   },
-  tierContainer: {
-    paddingHorizontal: SPACING.md,
-  },
-  tierCard: {
-    padding: SPACING.md,
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    marginBottom: 8,
-  },
-  tierTopRow: {
+  vehicleGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
+    paddingHorizontal: SPACING.lg,
+    gap: 8,
   },
-  tierIcon: {
-    fontSize: 28,
-    marginRight: 12,
-  },
-  tierInfo: {
+  vehicleCard: {
     flex: 1,
+    padding: 10,
+    borderRadius: RADIUS.md,
+    alignItems: 'flex-start',
   },
-  tierTitleRow: {
+  vehicleHeaderRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
     alignItems: 'center',
+    marginBottom: 6,
   },
-  tierName: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginRight: 8,
+  vehicleEmoji: {
+    fontSize: 22,
   },
-  tierCapacity: {
-    fontSize: 12,
-    fontWeight: '500',
+  savingsBadge: {
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: RADIUS.xs,
   },
-  tierDescription: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  tierPriceBox: {
-    alignItems: 'flex-end',
-  },
-  tierPrice: {
-    fontSize: 18,
+  savingsBadgeText: {
+    fontSize: 8,
     fontWeight: '800',
   },
-  tierOriginalPrice: {
-    fontSize: 12,
-    color: '#94A3B8',
-    textDecorationLine: 'line-through',
+  vehicleName: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginBottom: 6,
   },
-  tierBadgeRow: {
+  vehicleBottomRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    paddingTop: 6,
+    justifyContent: 'space-between',
+    width: '100%',
+    alignItems: 'flex-end',
   },
-  tierEta: {
-    fontSize: 12,
-    marginLeft: 6,
+  vehicleFare: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  vehicleEta: {
+    fontSize: 10,
     fontWeight: '500',
   },
-  actionSection: {
-    paddingHorizontal: SPACING.md,
-    marginTop: SPACING.sm,
+  bottomActionBox: {
+    paddingHorizontal: SPACING.lg,
+    marginTop: SPACING.md,
+  },
+  promoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: SPACING.lg,
+    marginTop: SPACING.md,
+    padding: SPACING.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.5,
+  },
+  promoIconCol: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F0EBFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  promoTextCol: {
+    flex: 1,
+  },
+  promoTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  promoDesc: {
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(33, 25, 54, 0.5)',
     justifyContent: 'flex-end',
   },
-  cityModalContent: {
+  cityModalSheet: {
     borderTopLeftRadius: RADIUS.xl,
     borderTopRightRadius: RADIUS.xl,
     padding: SPACING.lg,
-    maxHeight: screenHeight * 0.7,
+    maxHeight: screenHeight * 0.75,
   },
-  modalHeader: {
+  modalSheetHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  modalTitle: {
+  modalSheetTitle: {
     fontSize: 20,
     fontWeight: '800',
   },
-  closeIcon: {
+  modalCloseText: {
     fontSize: 18,
     fontWeight: '700',
     padding: 4,
   },
-  modalSubtitle: {
+  modalSheetSubtitle: {
     fontSize: 13,
     marginTop: 4,
     marginBottom: 16,
   },
-  cityListItem: {
+  cityRowItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     borderRadius: RADIUS.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     marginBottom: 8,
   },
-  cityItemName: {
+  cityRowName: {
     fontSize: 15,
     fontWeight: '700',
   },
-  cityItemTagline: {
+  cityRowTagline: {
     fontSize: 12,
     marginTop: 2,
   },
-  selectedCheckmark: {
+  checkMark: {
     fontSize: 16,
-    color: '#00E5FF',
     fontWeight: '900',
   },
   searchModalScreen: {
     flex: 1,
   },
-  searchModalHeader: {
+  searchModalTopBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: SPACING.lg,
     paddingTop: Platform.OS === 'ios' ? 50 : 20,
     paddingBottom: SPACING.md,
-    borderBottomWidth: 1,
+    borderBottomWidth: 1.5,
   },
-  backButton: {
-    marginRight: 12,
+  backTouch: {
+    marginRight: 14,
     padding: 4,
   },
-  backText: {
+  backArrow: {
     fontSize: 24,
     fontWeight: '700',
   },
-  searchModalTitle: {
+  searchModalHeadText: {
     fontSize: 18,
     fontWeight: '700',
   },
-  searchInputContainer: {
+  searchFieldBox: {
     padding: SPACING.md,
   },
-  searchInputField: {
+  searchTextInput: {
     borderRadius: RADIUS.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
   },
-  resultsList: {
-    paddingHorizontal: SPACING.md,
+  searchResultList: {
+    paddingHorizontal: SPACING.lg,
   },
-  resultItem: {
+  searchResultRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 14,
     borderBottomWidth: 1,
   },
-  resultPinIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(51, 65, 85, 0.4)',
+  categoryIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
-  pinEmoji: {
-    fontSize: 18,
-  },
-  resultDetails: {
+  searchResultTexts: {
     flex: 1,
   },
-  resultName: {
+  resultPlaceName: {
     fontSize: 15,
     fontWeight: '700',
   },
-  resultAddress: {
+  resultPlaceAddr: {
     fontSize: 12,
     marginTop: 2,
   },

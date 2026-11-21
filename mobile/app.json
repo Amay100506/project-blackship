@@ -1,30 +1,30 @@
 {
   "expo": {
-    "name": "Black Ship",
-    "slug": "black-ship",
+    "name": "My White Ship",
+    "slug": "my-white-ship",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "scheme": "blackship",
+    "userInterfaceStyle": "light",
+    "scheme": "mywhiteship",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0A1628"
+      "backgroundColor": "#5426C9"
     },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.blackship.mobility",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Black Ship requires your location to discover matching commuters along your corridor and enable real-time ride tracking.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Black Ship requires background location to verify route progress and power live safety sharing with your emergency contacts.",
-        "NSCameraUsageDescription": "Black Ship uses your camera to scan student and corporate IDs for secure community verification."
+        "NSLocationWhenInUseUsageDescription": "My White Ship requires your location to discover matching commuters along your corridor and enable real-time ride tracking.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "My White Ship requires background location to verify route progress and power live safety sharing with your emergency contacts.",
+        "NSCameraUsageDescription": "My White Ship uses your camera to scan student and corporate IDs for secure community verification."
       }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0A1628"
+        "backgroundColor": "#5426C9"
       },
       "package": "com.blackship.mobility",
       "permissions": [
