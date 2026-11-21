@@ -470,21 +470,6 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             disabled={isSearchingRides}
           />
         </View>
-
-        {/* 7. SHARE A RIDE PROMO BANNER */}
-        <Card style={[styles.promoCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
-          <View style={styles.promoIconCol}>
-            <Text style={{ fontSize: 28 }}>🌱</Text>
-          </View>
-          <View style={styles.promoTextCol}>
-            <Text style={[styles.promoTitle, { color: colors.textPrimary }]}>
-              Share a Ride. Save More.
-            </Text>
-            <Text style={[styles.promoDesc, { color: colors.textSecondary }]}>
-              Every shared trip cuts traffic congestion and saves up to ₹3,500 every month on commute.
-            </Text>
-          </View>
-        </Card>
       </ScrollView>
 
       {/* CITY SELECTOR MODAL */}
@@ -895,36 +880,6 @@ const styles = StyleSheet.create({
   bottomActionBox: {
     paddingHorizontal: SPACING.lg,
     marginTop: SPACING.md,
-  },
-  promoCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: SPACING.lg,
-    marginTop: SPACING.md,
-    padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-  },
-  promoIconCol: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#F0EBFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  promoTextCol: {
-    flex: 1,
-  },
-  promoTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  promoDesc: {
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 2,
   },
   modalOverlay: {
     flex: 1,

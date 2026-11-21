@@ -26,7 +26,6 @@ export const SplashScreen = ({ navigation }: any) => {
           />
         </View>
         <Text style={styles.title}>My White Ship</Text>
-        <Text style={styles.tagline}>Share Rides. Save More.</Text>
       </View>
 
       {/* Visual Car & Highway Illusion at Bottom */}
