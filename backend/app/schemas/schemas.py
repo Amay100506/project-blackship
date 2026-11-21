@@ -230,6 +230,65 @@ class NotificationResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+# ── Community ─────────────────────────────────────────────────────────────────
+
+class CommunityCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=200)
+    description: Optional[str] = None
+    community_type: str = Field(default="corporate")  # residential, corporate, educational, other
+    invite_code: Optional[str] = None
+    is_public: bool = False
+
+
+class CommunityResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    description: Optional[str] = None
+    community_type: str
+    invite_code: Optional[str] = None
+    is_public: bool
+    member_count: int
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class CommunityJoinRequest(BaseModel):
+    invite_code: Optional[str] = None
+
+
+# ── Commute ───────────────────────────────────────────────────────────────────
+
+class CommuteCreate(BaseModel):
+    pickup_lat: float
+    pickup_lng: float
+    pickup_address: Optional[str] = None
+    destination_lat: float
+    destination_lng: float
+    destination_address: Optional[str] = None
+    vehicle_category: str = "cab"
+    departure_time: str = Field(..., pattern=r"^\d{2}:\d{2}$")
+    days_of_week: str = "monday,tuesday,wednesday,thursday,friday"
+
+
+class CommuteResponse(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    pickup_lat: float
+    pickup_lng: float
+    pickup_address: Optional[str] = None
+    destination_lat: float
+    destination_lng: float
+    destination_address: Optional[str] = None
+    vehicle_category: str
+    departure_time: str
+    days_of_week: str
+    is_active: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
 # ── Auth ──────────────────────────────────────────────────────────────────────
 
 class SendOTPRequest(BaseModel):

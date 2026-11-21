@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal, Base, engine
+from app.models.community import Community, CommunityMember, CommunityMemberRoleEnum, CommunityTypeEnum
 from app.models.journey import Journey, JourneyStatusEnum
 from app.models.user import GenderEnum, User, VehicleCategoryEnum
 from app.services.matching_service import MatchingService
@@ -215,6 +216,31 @@ async def seed():
         )
 
         db.add_all([j1, j2, j3, j4])
+        await db.commit()
+
+        # Seed Communities
+        c1 = Community(
+            name="Rajiv Gandhi Infotech Park - Hinjewadi",
+            description="Verified tech corridor community for IT employees across Phase 1, 2, and 3.",
+            community_type=CommunityTypeEnum.corporate,
+            is_public=True,
+            member_count=3,
+        )
+        c2 = Community(
+            name="EON Free Zone - Kharadi",
+            description="East Pune corporate commute network connecting Viman Nagar, Kharadi & Magarpatta.",
+            community_type=CommunityTypeEnum.corporate,
+            is_public=True,
+            member_count=1,
+        )
+        c3 = Community(
+            name="COEP & SPPU Students Network",
+            description="Student ride sharing network for College of Engineering Pune & Savitribai Phule Pune University.",
+            community_type=CommunityTypeEnum.educational,
+            is_public=True,
+            member_count=1,
+        )
+        db.add_all([c1, c2, c3])
         await db.commit()
 
         # Run matching engine on seeded journeys

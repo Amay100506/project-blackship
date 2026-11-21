@@ -7,6 +7,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
+import os
 
 from app.api.v1.router import api_v1_router, ws_router
 from app.core.config import settings
@@ -92,3 +94,12 @@ async def health_check():
         "database": "connected",
         "cache": "redis",
     }
+
+
+@app.get("/admin", tags=["admin"], response_class=FileResponse)
+async def admin_dashboard():
+    """Serve the Black Ship Operations & Moderation Web Dashboard."""
+    admin_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "admin", "index.html")
+    if os.path.exists(admin_path):
+        return FileResponse(admin_path)
+    return HTMLResponse("<h1>Admin Dashboard</h1><p>Dashboard file loading...</p>")
