@@ -3,13 +3,23 @@ import { Text, View, StyleSheet, Platform } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useTheme, RADIUS, FONTS, SHADOWS } from '../theme';
 import { HomeScreen } from '../screens/HomeScreen';
-import { CreateJourneyScreen } from '../screens/CreateJourneyScreen';
-import { SavingsDashboardScreen } from '../screens/SavingsDashboardScreen';
+import { ActiveJourneyScreen } from '../screens/ActiveJourneyScreen';
+import { SafetyCentreScreen } from '../screens/SafetyCentreScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
-const TabIcon = ({ label, icon, focused, colors }: { label: string; icon: string; focused: boolean; colors: any }) => (
+const TabIcon = ({
+  label,
+  icon,
+  focused,
+  colors,
+}: {
+  label: string;
+  icon: string;
+  focused: boolean;
+  colors: any;
+}) => (
   <View style={[styles.iconContainer, focused && [styles.activePill, { backgroundColor: colors.surfaceLight }]]}>
     <Text style={[styles.iconText, { opacity: focused ? 1 : 0.65 }]}>{icon}</Text>
     <Text
@@ -17,7 +27,7 @@ const TabIcon = ({ label, icon, focused, colors }: { label: string; icon: string
         styles.tabLabel,
         {
           color: focused ? colors.primaryLight : colors.textMuted,
-          fontWeight: focused ? '800' : '600',
+          fontWeight: focused ? '700' : '500',
         },
       ]}
     >
@@ -27,7 +37,7 @@ const TabIcon = ({ label, icon, focused, colors }: { label: string; icon: string
 );
 
 export const BottomTabNavigator = () => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
 
   return (
     <Tab.Navigator
@@ -45,38 +55,38 @@ export const BottomTabNavigator = () => {
       }}
     >
       <Tab.Screen
-        name="Explore"
+        name="Ride"
         component={HomeScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="EXPLORE" icon="🧭" focused={focused} colors={colors} />
+            <TabIcon label="Ride" icon="🚗" focused={focused} colors={colors} />
           ),
         }}
       />
       <Tab.Screen
-        name="Create"
-        component={CreateJourneyScreen}
+        name="Activity"
+        component={ActiveJourneyScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="CREATE" icon="➕" focused={focused} colors={colors} />
+            <TabIcon label="Activity" icon="📍" focused={focused} colors={colors} />
           ),
         }}
       />
       <Tab.Screen
-        name="MyRides"
-        component={SavingsDashboardScreen}
+        name="Safety"
+        component={SafetyCentreScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="SAVINGS" icon="💸" focused={focused} colors={colors} />
+            <TabIcon label="Safety" icon="🛡️" focused={focused} colors={colors} />
           ),
         }}
       />
       <Tab.Screen
-        name="Profile"
+        name="Account"
         component={UserProfileScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="PROFILE" icon="👤" focused={focused} colors={colors} />
+            <TabIcon label="Account" icon="👤" focused={focused} colors={colors} />
           ),
         }}
       />
@@ -86,29 +96,28 @@ export const BottomTabNavigator = () => {
 
 const styles = StyleSheet.create({
   tabBar: {
-    borderTopWidth: 1,
-    height: Platform.OS === 'ios' ? 76 : 64,
-    paddingBottom: Platform.OS === 'ios' ? 16 : 8,
+    height: Platform.OS === 'ios' ? 84 : 68,
     paddingTop: 8,
-    elevation: 8,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+    borderTopWidth: 1,
+    elevation: 12,
   },
   iconContainer: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 14,
     paddingVertical: 4,
-    paddingHorizontal: 12,
     borderRadius: RADIUS.full,
   },
   activePill: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
   },
   iconText: {
     fontSize: 20,
     marginBottom: 2,
   },
   tabLabel: {
-    ...FONTS.caption,
-    fontSize: 9,
-    letterSpacing: 0.8,
+    fontSize: 11,
+    letterSpacing: 0.3,
   },
 });

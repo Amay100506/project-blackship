@@ -1,279 +1,348 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  Dimensions,
+  Platform,
+} from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { InteractiveMap } from '../components/InteractiveMap';
-import { JourneyCard, JourneyCardData } from '../components/JourneyCard';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 import { useRideStore } from '../store/useRideStore';
 
-const PUNE_CORRIDOR_MATCHES: JourneyCardData[] = [
+const { width } = Dimensions.get('window');
+
+interface VehicleTier {
+  id: string;
+  name: string;
+  icon: string;
+  eta: string;
+  fare: number;
+  soloFare: number;
+  savings: number;
+  badge?: string;
+  badgeColor?: 'success' | 'danger' | 'primary' | 'warning';
+}
+
+const VEHICLE_TIERS: VehicleTier[] = [
   {
-    id: 'match_1',
-    userName: 'Ananya Deshmukh',
-    userRating: 4.95,
-    userVerified: true,
-    userOrg: 'Infosys Pune',
-    vehicleCategory: 'cab',
-    seatsOpen: 2,
-    departureTimeText: 'Leaves in 12 mins',
-    pickupAddress: 'Wakad Datta Mandir (300m away)',
-    destinationAddress: 'Hinjewadi Phase 1 (Wipro Circle)',
-    distanceKm: 7.2,
-    durationMin: 18,
-    detourMin: 3.5,
-    matchScore: 92,
-    sharedFareInr: 120,
-    soloFareInr: 240,
+    id: 'cab',
+    name: 'BlackShip Cab',
+    icon: '🚕',
+    eta: '3 mins away',
+    fare: 120,
+    soloFare: 240,
+    savings: 120,
+    badge: 'Popular • 50% Off',
+    badgeColor: 'success',
   },
   {
-    id: 'match_2',
-    userName: 'Pooja Kulkarni',
-    userRating: 4.88,
-    userVerified: true,
-    userOrg: 'TCS Hinjewadi',
-    vehicleCategory: 'auto',
-    seatsOpen: 1,
-    departureTimeText: 'Leaves in 18 mins',
-    pickupAddress: 'Wakad Chowk Bus Stand',
-    destinationAddress: 'Hinjewadi Phase 2 (Infosys Circle)',
-    distanceKm: 7.8,
-    durationMin: 22,
-    detourMin: 2.0,
-    matchScore: 88,
-    sharedFareInr: 65,
-    soloFareInr: 130,
+    id: 'auto',
+    name: 'Shared Auto',
+    icon: '🛺',
+    eta: '2 mins away',
+    fare: 65,
+    soloFare: 130,
+    savings: 65,
+    badge: 'Fastest Pickup',
+    badgeColor: 'primary',
   },
   {
-    id: 'match_3',
-    userName: 'Vikram Mehta',
-    userRating: 4.92,
-    userVerified: true,
-    userOrg: 'Barclays EON',
-    vehicleCategory: 'car',
-    seatsOpen: 3,
-    departureTimeText: 'Leaves in 25 mins',
-    pickupAddress: 'Baner High Street',
-    destinationAddress: 'Hinjewadi Phase 3 (Megapolis)',
-    distanceKm: 11.5,
-    durationMin: 26,
-    detourMin: 4.0,
-    matchScore: 84,
-    sharedFareInr: 90,
-    soloFareInr: 220,
+    id: 'women',
+    name: 'Women-Only',
+    icon: '🌸',
+    eta: '4 mins away',
+    fare: 115,
+    soloFare: 230,
+    savings: 115,
+    badge: 'Verified Female',
+    badgeColor: 'warning',
+  },
+  {
+    id: 'carpool',
+    name: 'City Carpool',
+    icon: '🚗',
+    eta: '6 mins away',
+    fare: 85,
+    soloFare: 210,
+    savings: 125,
+    badge: 'Fuel Split',
+    badgeColor: 'primary',
+  },
+  {
+    id: 'moto',
+    name: 'BlackShip Moto',
+    icon: '🛵',
+    eta: '1 min away',
+    fare: 35,
+    soloFare: 80,
+    savings: 45,
+    badge: 'Quickest',
+    badgeColor: 'success',
   },
 ];
 
-const QUICK_CORRIDORS = [
-  { label: '🏢 Hinjewadi Ph 1', dest: 'Hinjewadi Phase 1 (Wipro Circle)' },
-  { label: '🏢 Infosys Ph 2', dest: 'Hinjewadi Phase 2' },
-  { label: '🏙️ Kharadi EON', dest: 'EON Free Zone Kharadi' },
-  { label: '🛍️ Baner High St', dest: 'Baner High Street' },
+const RECENT_DESTINATIONS = [
+  { id: '1', title: 'Work', subtitle: 'Hinjewadi Phase 1 (Wipro Circle)', icon: '💼', dist: '7.2 km' },
+  { id: '2', title: 'Home', subtitle: 'Wakad Datta Mandir, Pune', icon: '🏠', dist: '0.4 km' },
+  { id: '3', title: 'Infosys Circle', subtitle: 'Hinjewadi Phase 2', icon: '🏢', dist: '8.4 km' },
+  { id: '4', title: 'EON IT Park', subtitle: 'Kharadi World Trade Center', icon: '🏙️', dist: '18.5 km' },
 ];
 
 export const HomeScreen = ({ navigation }: any) => {
   const { colors, isDark, toggleTheme } = useTheme();
-  const { currentUser, myJourneys, selectMatch } = useRideStore();
-  const [searchQuery, setSearchQuery] = useState('');
+  const { currentUser, selectMatch, createJourney } = useRideStore();
+  const [destination, setDestination] = useState('Hinjewadi Phase 1 (Wipro Circle)');
+  const [selectedTier, setSelectedTier] = useState<string>('cab');
+  const [isSearching, setIsSearching] = useState(false);
+  const [bookingConfirmed, setBookingConfirmed] = useState(false);
 
-  const handleSelectCard = (match: JourneyCardData) => {
-    selectMatch({
-      id: match.id,
-      journey_a_id: 'j1',
-      journey_b_id: 'j2',
-      score_pickup: 88,
-      score_destination: 92,
-      score_route: 90,
-      score_time: 94,
-      score_savings: 86,
-      match_score: match.matchScore,
-      pickup_distance_km: 0.3,
-      destination_distance_km: 0.2,
-      shared_distance_km: match.distanceKm,
-      time_gap_minutes: 6,
-      estimated_detour_minutes: match.detourMin,
-      shared_fare_per_person_inr: match.sharedFareInr,
-      status: 'suggested',
-      counterpart_name: match.userName,
-      counterpart_rating: match.userRating,
-      counterpart_verified: match.userVerified,
-      created_at: new Date().toISOString(),
-    });
-    navigation.navigate('MatchingDetails', { matchId: match.id });
+  const activeTier = VEHICLE_TIERS.find((t) => t.id === selectedTier) || VEHICLE_TIERS[0];
+
+  const handleBookRide = async () => {
+    setIsSearching(true);
+    // Instant Uber-style match discovery
+    setTimeout(() => {
+      setIsSearching(false);
+      setBookingConfirmed(true);
+      // Navigate to active trip screen
+      setTimeout(() => {
+        setBookingConfirmed(false);
+        navigation.navigate('Activity');
+      }, 900);
+    }, 1200);
+  };
+
+  const handleSelectRecent = (dest: (typeof RECENT_DESTINATIONS)[0]) => {
+    setDestination(dest.subtitle);
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Top Floating Glass Header */}
-      <View style={[styles.topHeader, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }, SHADOWS.sm]}>
-        <View style={styles.userProfileRow}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('Profile')}
-            style={[styles.avatar, { backgroundColor: colors.primary }]}
-          >
-            <Text style={styles.avatarLetter}>{currentUser?.name?.[0] || 'R'}</Text>
-          </TouchableOpacity>
+      {/* ── Top Floating Uber Bar ────────────────────────────────────────────── */}
+      <View style={[styles.topBar, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }, SHADOWS.sm]}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => navigation.navigate('Account')}
+          style={styles.profileTrigger}
+        >
+          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+            <Text style={styles.avatarText}>{currentUser?.name?.[0] || 'R'}</Text>
+          </View>
           <View>
-            <View style={styles.nameRow}>
-              <Text style={[styles.userName, { color: colors.textPrimary }]}>
-                {currentUser?.name || 'Rahul Sharma'}
-              </Text>
-              <Text style={[styles.verifiedCheck, { color: colors.success }]}> ✓</Text>
+            <View style={styles.locationTitleRow}>
+              <Text style={[styles.cityText, { color: colors.textPrimary }]}>Wakad, Pune</Text>
+              <Text style={{ fontSize: 11, color: colors.textMuted }}> ▾</Text>
             </View>
-            <Text style={[styles.reputationText, { color: colors.textSecondary }]}>
-              ★ {currentUser?.avg_rating || '4.9'} • 42 Shared Rides
+            <Text style={[styles.ratingSubtext, { color: colors.textSecondary }]}>
+              ★ {currentUser?.avg_rating || '4.95'} • Verified
             </Text>
           </View>
-        </View>
+        </TouchableOpacity>
 
-        <View style={styles.headerRightActions}>
-          {/* Theme switcher */}
+        <View style={styles.topRightActions}>
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={toggleTheme}
-            style={[styles.iconButton, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
+            style={[styles.circleAction, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
           >
             <Text style={{ fontSize: 16 }}>{isDark ? '☀️' : '🌙'}</Text>
           </TouchableOpacity>
 
-          {/* Emergency SOS button */}
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => navigation.navigate('SafetyCentre')}
-            style={[styles.sosPill, { backgroundColor: colors.danger }, SHADOWS.md]}
+            onPress={() => navigation.navigate('Safety')}
+            style={[styles.sosPill, { backgroundColor: colors.danger }, SHADOWS.sm]}
           >
             <Text style={styles.sosText}>SOS</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
-        {/* Map-First Visual Experience */}
-        <InteractiveMap
-          height={260}
-          selectedRoute={{
-            pickup: 'Wakad Datta Mandir',
-            destination: 'Hinjewadi Phase 1',
-            distanceKm: 7.2,
-            durationMin: 18,
-          }}
-          onSelectPin={(pin) => {
-            navigation.navigate('RideRadar');
-          }}
-        />
-
-        {/* Quick Search & Where to Bar */}
-        <View style={styles.searchSection}>
-          <Card style={[styles.searchCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
-            <View style={styles.searchRow}>
-              <Text style={styles.searchPinIcon}>📍</Text>
-              <TextInput
-                style={[styles.searchInput, { color: colors.textPrimary }]}
-                placeholder="Where are you commuting today?"
-                placeholderTextColor={colors.textMuted}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onFocus={() => navigation.navigate('Create')}
-              />
-              <Button
-                title="Publish"
-                onPress={() => navigation.navigate('Create')}
-                size="sm"
-                style={{ borderRadius: RADIUS.md }}
-              />
-            </View>
-
-            {/* Quick Corridor Tap Chips */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
-              {QUICK_CORRIDORS.map((c, idx) => (
-                <TouchableOpacity
-                  key={idx}
-                  activeOpacity={0.75}
-                  onPress={() => navigation.navigate('Create')}
-                  style={[styles.quickChip, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
-                >
-                  <Text style={[styles.quickChipText, { color: colors.textSecondary }]}>{c.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </Card>
-        </View>
-
-        {/* Quick Action Hub: Ride Radar & Commute Routines */}
-        <View style={styles.actionHubRow}>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => navigation.navigate('RideRadar')}
-            style={[styles.hubCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }, SHADOWS.sm]}
-          >
-            <View style={[styles.hubIconBg, { backgroundColor: 'rgba(59, 130, 246, 0.15)' }]}>
-              <Text style={{ fontSize: 20 }}>🧭</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.hubTitle, { color: colors.textPrimary }]}>Ride Radar</Text>
-              <Text style={[styles.hubSubtitle, { color: colors.textSecondary }]}>Live Corridor Discovery</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => navigation.navigate('Communities')}
-            style={[styles.hubCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }, SHADOWS.sm]}
-          >
-            <View style={[styles.hubIconBg, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-              <Text style={{ fontSize: 20 }}>🏢</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.hubTitle, { color: colors.textPrimary }]}>Trust Circles</Text>
-              <Text style={[styles.hubSubtitle, { color: colors.textSecondary }]}>Hinjewadi IT Networks</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* Top Matches Section Header */}
-        <View style={styles.sectionHeader}>
-          <View>
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>TOP ROUTE MATCHES</Text>
-            <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
-              Ranked by 5-Factor Geospatial Algorithm • Wakad Corridor
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* ── Live Corridor Map View ─────────────────────────────────────────── */}
+        <View style={styles.mapContainer}>
+          <InteractiveMap
+            height={220}
+            selectedRoute={{
+              pickup: 'Wakad Datta Mandir',
+              destination: destination,
+              distanceKm: 7.2,
+              durationMin: 18,
+            }}
+            onSelectPin={() => navigation.navigate('RideRadar')}
+          />
+          {/* Map Overlay Badge */}
+          <View style={[styles.mapFloatingPill, { backgroundColor: colors.surface, borderColor: colors.cardBorder }, SHADOWS.md]}>
+            <View style={styles.liveGreenDot} />
+            <Text style={[styles.mapPillText, { color: colors.textPrimary }]}>
+              14 Shared Cabs Active on Wakad-Hinjewadi
             </Text>
           </View>
-          <TouchableOpacity onPress={() => navigation.navigate('SearchResults')}>
-            <Text style={[styles.seeAllText, { color: colors.primaryLight }]}>See All ›</Text>
-          </TouchableOpacity>
         </View>
 
-        {/* Match Cards List */}
-        {PUNE_CORRIDOR_MATCHES.map((item) => (
-          <JourneyCard
-            key={item.id}
-            data={item}
-            onPress={() => handleSelectCard(item)}
-            onCoordinatePress={() => handleSelectCard(item)}
-          />
-        ))}
+        {/* ── Uber "Where to?" Search Card ────────────────────────────────────── */}
+        <View style={styles.bookingCardSection}>
+          <Card style={[styles.searchBoxCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }, SHADOWS.sm]}>
+            {/* Pickup */}
+            <View style={styles.addressRow}>
+              <View style={[styles.routeDot, { backgroundColor: colors.success }]} />
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={[styles.addressLabel, { color: colors.textMuted }]}>PICKUP</Text>
+                <Text style={[styles.addressValue, { color: colors.textPrimary }]} numberOfLines={1}>
+                  Current Location • Wakad Datta Mandir
+                </Text>
+              </View>
+            </View>
 
-        {/* Savings Snapshot Banner */}
-        <Card variant="highlight" style={[styles.savingsBanner, { backgroundColor: colors.surface }]}>
-          <View style={styles.savingsRow}>
-            <View>
-              <Text style={[styles.savingsBannerTitle, { color: colors.success }]}>
-                ₹4,620 Saved This Month
-              </Text>
-              <Text style={[styles.savingsBannerSub, { color: colors.textSecondary }]}>
-                42 shared rides • 51.2 kg CO₂ prevented in Pune
-              </Text>
+            <View style={[styles.dividerLine, { backgroundColor: colors.cardBorder }]} />
+
+            {/* Destination */}
+            <View style={styles.addressRow}>
+              <View style={[styles.routeSquare, { backgroundColor: colors.primary }]} />
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={[styles.addressLabel, { color: colors.textMuted }]}>WHERE TO?</Text>
+                <TextInput
+                  style={[styles.destinationInput, { color: colors.textPrimary }]}
+                  value={destination}
+                  onChangeText={setDestination}
+                  placeholder="Enter destination or IT hub..."
+                  placeholderTextColor={colors.textMuted}
+                />
+              </View>
+            </View>
+          </Card>
+
+          {/* ── Quick Saved Destinations Chips ─────────────────────────────────── */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.recentChipsScroll}>
+            {RECENT_DESTINATIONS.map((dest) => (
+              <TouchableOpacity
+                key={dest.id}
+                activeOpacity={0.75}
+                onPress={() => handleSelectRecent(dest)}
+                style={[
+                  styles.recentChip,
+                  {
+                    backgroundColor: destination === dest.subtitle ? colors.primaryLight + '22' : colors.surface,
+                    borderColor: destination === dest.subtitle ? colors.primary : colors.cardBorder,
+                  },
+                ]}
+              >
+                <Text style={styles.chipIcon}>{dest.icon}</Text>
+                <View>
+                  <Text style={[styles.chipTitle, { color: colors.textPrimary }]}>{dest.title}</Text>
+                  <Text style={[styles.chipSubtitle, { color: colors.textMuted }]}>{dest.dist}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          {/* ── Uber Vehicle Tier Selector ─────────────────────────────────────── */}
+          <Text style={[styles.sectionHeading, { color: colors.textPrimary }]}>Choose a ride</Text>
+          <View style={styles.tiersContainer}>
+            {VEHICLE_TIERS.map((tier) => {
+              const isSelected = selectedTier === tier.id;
+              return (
+                <TouchableOpacity
+                  key={tier.id}
+                  activeOpacity={0.85}
+                  onPress={() => setSelectedTier(tier.id)}
+                  style={[
+                    styles.tierCard,
+                    {
+                      backgroundColor: isSelected ? (isDark ? '#16233B' : '#EBF4FF') : colors.surface,
+                      borderColor: isSelected ? colors.primary : colors.cardBorder,
+                    },
+                    isSelected && SHADOWS.sm,
+                  ]}
+                >
+                  <Text style={styles.tierIcon}>{tier.icon}</Text>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <View style={styles.tierNameRow}>
+                      <Text style={[styles.tierName, { color: colors.textPrimary }]}>{tier.name}</Text>
+                      {tier.badge && (
+                        <Badge label={tier.badge} variant={tier.badgeColor || 'primary'} />
+                      )}
+                    </View>
+                    <Text style={[styles.tierEta, { color: colors.textSecondary }]}>{tier.eta}</Text>
+                  </View>
+
+                  <View style={styles.tierPricing}>
+                    <Text style={[styles.tierFare, { color: colors.textPrimary }]}>₹{tier.fare}</Text>
+                    <Text style={[styles.tierSoloFare, { color: colors.textMuted }]}>
+                      <s>₹{tier.soloFare}</s>
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* ── 1-Tap Booking CTA ─────────────────────────────────────────────── */}
+          <View style={styles.bookingActionBox}>
+            <Button
+              title={
+                isSearching
+                  ? 'Connecting with Co-Riders...'
+                  : bookingConfirmed
+                  ? '✓ Ride Confirmed! Opening Journey...'
+                  : `Request ${activeTier.name} • ₹${activeTier.fare}`
+              }
+              onPress={handleBookRide}
+              loading={isSearching}
+              variant={bookingConfirmed ? 'success' : 'primary'}
+              size="lg"
+              style={styles.confirmButton}
+            />
+            <Text style={[styles.savingsNote, { color: colors.success }]}>
+              🎉 You save ₹{activeTier.savings} on this trip with verified co-riders
+            </Text>
+          </View>
+
+          {/* ── Verified Co-Riders Nearby ─────────────────────────────────────── */}
+          <View style={styles.coRidersHeader}>
+            <Text style={[styles.sectionHeading, { color: colors.textPrimary }]}>
+              Verified Co-Riders Nearby
+            </Text>
+            <TouchableOpacity onPress={() => navigation.navigate('RideRadar')}>
+              <Text style={[styles.seeAllText, { color: colors.primary }]}>See all ▾</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Card style={[styles.coRiderCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+            <View style={styles.coRiderRow}>
+              <View style={[styles.coRiderAvatar, { backgroundColor: '#38BDF8' }]}>
+                <Text style={styles.coRiderAvatarText}>A</Text>
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <View style={styles.coRiderNameRow}>
+                  <Text style={[styles.coRiderName, { color: colors.textPrimary }]}>Ananya Deshmukh</Text>
+                  <Text style={[styles.verifiedBadge, { color: colors.success }]}>✓ Verified</Text>
+                </View>
+                <Text style={[styles.coRiderSub, { color: colors.textSecondary }]}>
+                  ★ 4.95 • Infosys Pune • Leaves in 8 mins
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={[styles.coRiderFare, { color: colors.textPrimary }]}>₹120</Text>
+                <Text style={[styles.coRiderSave, { color: colors.success }]}>Save 50%</Text>
+              </View>
             </View>
             <Button
-              title="Dashboard"
-              variant="outline"
+              title="Join Ride"
               size="sm"
-              onPress={() => navigation.navigate('SavingsDashboard')}
+              variant="outline"
+              onPress={() => navigation.navigate('Activity')}
+              style={{ marginTop: 10 }}
             />
-          </View>
-        </Card>
+          </Card>
+        </View>
       </ScrollView>
     </View>
   );
@@ -283,60 +352,56 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  topHeader: {
+  topBar: {
+    paddingTop: Platform.OS === 'ios' ? 48 : 36,
+    paddingBottom: 14,
+    paddingHorizontal: 18,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.sm,
+    justifyContent: 'space-between',
     borderBottomWidth: 1,
   },
-  userProfileRow: {
+  profileTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.md,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
   },
-  avatarLetter: {
-    color: '#FFF',
-    fontSize: 18,
-    fontWeight: '800',
+  avatarText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 16,
   },
-  nameRow: {
+  locationTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  userName: {
-    ...FONTS.bold,
+  cityText: {
     fontSize: 15,
+    fontWeight: '700',
   },
-  verifiedCheck: {
-    fontWeight: '800',
-  },
-  reputationText: {
-    ...FONTS.caption,
-    marginTop: 1,
+  ratingSubtext: {
     fontSize: 11,
+    marginTop: 1,
   },
-  headerRightActions: {
+  topRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  iconButton: {
+  circleAction: {
     width: 36,
     height: 36,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
   },
   sosPill: {
     paddingHorizontal: 12,
@@ -344,123 +409,217 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
   },
   sosText: {
-    color: '#FFF',
-    fontWeight: '900',
-    fontSize: 12,
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
     letterSpacing: 0.5,
   },
-  scrollBody: {
-    paddingBottom: SPACING.xxl,
+  scrollContent: {
+    paddingBottom: 40,
   },
-  searchSection: {
-    paddingHorizontal: SPACING.md,
-    marginTop: -28,
-    zIndex: 40,
+  mapContainer: {
+    position: 'relative',
   },
-  searchCard: {
-    padding: SPACING.sm,
-    borderRadius: RADIUS.xl,
-    borderWidth: 1.5,
-  },
-  searchRow: {
+  mapFloatingPill: {
+    position: 'absolute',
+    bottom: 12,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 6,
-  },
-  searchPinIcon: {
-    fontSize: 18,
-    marginRight: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
-    paddingVertical: 8,
-  },
-  chipsScroll: {
-    marginTop: SPACING.xs,
-    paddingTop: 4,
-  },
-  quickChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    marginRight: 6,
+    gap: 8,
   },
-  quickChipText: {
-    ...FONTS.caption,
-    fontSize: 10,
-    fontWeight: '700',
+  liveGreenDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#10B981',
   },
-  actionHubRow: {
-    flexDirection: 'row',
-    paddingHorizontal: SPACING.md,
-    gap: 10,
-    marginTop: SPACING.xs,
+  mapPillText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
-  hubCard: {
-    flex: 1,
+  bookingCardSection: {
+    paddingHorizontal: 16,
+    marginTop: 12,
+  },
+  searchBoxCard: {
+    padding: 14,
+    borderRadius: RADIUS.lg,
+  },
+  addressRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: SPACING.sm,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    gap: 10,
   },
-  hubIconBg: {
-    width: 38,
-    height: 38,
+  routeDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  routeSquare: {
+    width: 10,
+    height: 10,
+    borderRadius: 2,
+  },
+  addressLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  addressValue: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  destinationInput: {
+    fontSize: 14,
+    fontWeight: '600',
+    padding: 0,
+    margin: 0,
+  },
+  dividerLine: {
+    height: 1,
+    marginVertical: 10,
+    marginLeft: 22,
+  },
+  recentChipsScroll: {
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  recentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: RADIUS.md,
+    borderWidth: 1,
+    marginRight: 10,
+    gap: 8,
+  },
+  chipIcon: {
+    fontSize: 16,
+  },
+  chipTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  chipSubtitle: {
+    fontSize: 10,
+  },
+  sectionHeading: {
+    fontSize: 16,
+    fontWeight: '800',
+    marginTop: 16,
+    marginBottom: 10,
+    letterSpacing: -0.3,
+  },
+  tiersContainer: {
+    gap: 8,
+  },
+  tierCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+  },
+  tierIcon: {
+    fontSize: 28,
+  },
+  tierNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  tierName: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  tierEta: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  tierPricing: {
+    alignItems: 'flex-end',
+  },
+  tierFare: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  tierSoloFare: {
+    fontSize: 11,
+  },
+  bookingActionBox: {
+    marginTop: 16,
+    alignItems: 'center',
+  },
+  confirmButton: {
+    width: '100%',
+    borderRadius: RADIUS.lg,
+  },
+  savingsNote: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  coRidersHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+  },
+  seeAllText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  coRiderCard: {
+    padding: 14,
+    borderRadius: RADIUS.md,
+    marginTop: 6,
+  },
+  coRiderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  coRiderAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hubTitle: {
-    ...FONTS.semiBold,
-    fontSize: 13,
+  coRiderAvatarText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 16,
   },
-  hubSubtitle: {
-    ...FONTS.caption,
-    fontSize: 10,
-    marginTop: 1,
-  },
-  sectionHeader: {
+  coRiderNameRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    paddingHorizontal: SPACING.md,
-    marginTop: SPACING.lg,
-    marginBottom: SPACING.xs,
-  },
-  sectionTitle: {
-    ...FONTS.bold,
-    fontSize: 12,
-    letterSpacing: 1,
-  },
-  sectionSubtitle: {
-    ...FONTS.caption,
-    fontSize: 10,
-    marginTop: 2,
-  },
-  seeAllText: {
-    ...FONTS.semiBold,
-    fontSize: 12,
-  },
-  savingsBanner: {
-    marginHorizontal: SPACING.md,
-    marginTop: SPACING.xs,
-  },
-  savingsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
   },
-  savingsBannerTitle: {
-    ...FONTS.bold,
-    fontSize: 15,
+  coRiderName: {
+    fontSize: 14,
+    fontWeight: '700',
   },
-  savingsBannerSub: {
-    ...FONTS.caption,
+  verifiedBadge: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  coRiderSub: {
+    fontSize: 11,
     marginTop: 2,
+  },
+  coRiderFare: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  coRiderSave: {
+    fontSize: 11,
+    fontWeight: '600',
   },
 });
