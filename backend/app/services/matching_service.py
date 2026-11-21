@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -30,6 +31,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.metrics import metrics
 from app.core.redis_client import redis_client
 from app.models.journey import Journey, JourneyStatusEnum
 from app.models.match import MatchStatusEnum, RideMatch
@@ -347,6 +349,7 @@ class MatchingService:
         rank_by: str = "savings",  # "savings", "score", "detour"
     ) -> List[RideMatch]:
         """Find, evaluate, explain, and rank all compatible commuter matches for a given journey."""
+        start_comp_time = time.perf_counter()
         result = await db.execute(select(Journey).where(Journey.id == journey_id))
         journey = result.scalar_one_or_none()
         if not journey or journey.status != JourneyStatusEnum.pending:
@@ -477,6 +480,16 @@ class MatchingService:
         except Exception:
             pass
 
+        # Metrics & Telemetry
+        duration = time.perf_counter() - start_comp_time
+        metrics.inc_counter("blackship_matching_computations_total")
+        metrics.inc_counter("blackship_matches_found_total", amount=float(len(matches_found)))
+        metrics.observe_histogram("blackship_matching_duration_seconds", duration)
+        if matches_found:
+            # 0.12 kg CO2 saved per shared km estimate
+            total_km = sum(m.shared_distance_km or 5.0 for m in matches_found)
+            metrics.inc_counter("blackship_co2_saved_kg_total", amount=round(total_km * 0.12, 2))
+
         return matches_found
 
     @staticmethod
@@ -490,6 +503,7 @@ class MatchingService:
         If Rider A commutes Wakad -> Hinjewadi at 09:00 AM, identify co-commuters
         returning Hinjewadi -> Wakad in the evening (e.g. 17:00 - 20:00).
         """
+        start_comp_time = time.perf_counter()
         result = await db.execute(select(Journey).where(Journey.id == journey_id))
         journey = result.scalar_one_or_none()
         if not journey:

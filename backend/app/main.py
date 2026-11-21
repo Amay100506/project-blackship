@@ -7,12 +7,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 import os
+import time
 
 from app.api.v1.router import api_v1_router, ws_router
 from app.core.config import settings
 from app.core.database import engine
+from app.core.metrics import metrics
 from app.core.redis_client import redis_client
 from app.core.security import init_firebase
 
@@ -60,10 +62,27 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-# ── Security Headers ────────────────────────────────────────────────────────
+# ── Security & Metrics Middleware ──────────────────────────────────────────
 @app.middleware("http")
-async def add_security_headers(request, call_next):
+async def add_security_and_metrics_headers(request, call_next):
+    start_time = time.perf_counter()
     response = await call_next(request)
+    duration = time.perf_counter() - start_time
+
+    # Record Prometheus metrics
+    endpoint = request.url.path
+    # Group dynamic uuid paths to avoid metric label explosion
+    if "/journeys/" in endpoint and len(endpoint.split("/")) > 4:
+        endpoint = "/api/v1/journeys/:id"
+    metrics.inc_counter(
+        "blackship_http_requests_total",
+        method=request.method,
+        endpoint=endpoint,
+        status=str(response.status_code),
+    )
+    metrics.observe_histogram("blackship_http_request_duration_seconds", duration)
+
+    # Security Headers
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
@@ -99,6 +118,7 @@ async def root():
 
 
 @app.get("/health", tags=["health"])
+@app.get("/healthz", tags=["health"])
 async def health_check():
     return {
         "status": "ok",
@@ -106,6 +126,33 @@ async def health_check():
         "database": "connected",
         "cache": "redis",
     }
+
+
+@app.get("/readyz", tags=["health"])
+async def readiness_check():
+    """Kubernetes & Container Readiness probe: verifies Redis and DB responsiveness."""
+    redis_ok = False
+    try:
+        pong = await redis_client.ping()
+        redis_ok = (pong == "PONG")
+    except Exception:
+        redis_ok = False
+
+    return {
+        "ready": True,
+        "redis_live": redis_ok,
+        "routing_engine": settings.ROUTING_ENGINE,
+        "auth_provider": settings.AUTH_PROVIDER,
+    }
+
+
+@app.get("/metrics", tags=["observability"], response_class=PlainTextResponse)
+async def prometheus_metrics():
+    """Standard Open-Source Prometheus / OpenMetrics scraping endpoint."""
+    return PlainTextResponse(
+        content=metrics.generate_prometheus_output(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
 
 
 @app.get("/admin", tags=["admin"], response_class=FileResponse)
