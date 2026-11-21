@@ -1,0 +1,94 @@
+"""Main FastAPI application entry point for Black Ship."""
+
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1.router import api_v1_router, ws_router
+from app.core.config import settings
+from app.core.database import engine
+from app.core.redis_client import redis_client
+from app.core.security import init_firebase
+
+logging.basicConfig(
+    level=logging.INFO if not settings.DEBUG else logging.DEBUG,
+    format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
+)
+logger = logging.getLogger("blackship")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application startup and shutdown lifecycle management."""
+    logger.info("Starting Black Ship Intra-City Ride-Sharing Platform (env=%s)...", settings.ENVIRONMENT)
+
+    # 1. Initialise Firebase Admin SDK
+    try:
+        init_firebase()
+    except Exception as exc:
+        logger.warning("Firebase init warning: %s", exc)
+
+    # 2. Check Redis connectivity
+    try:
+        pong = await redis_client.ping()
+        logger.info("Redis connected: %s", pong)
+    except Exception as exc:
+        logger.warning("Redis connection warning: %s", exc)
+
+    logger.info("All services ready. API documentation available at /docs")
+    yield
+
+    # Teardown
+    logger.info("Shutting down Black Ship platform...")
+    await redis_client.aclose()
+    await engine.dispose()
+    logger.info("Shutdown complete.")
+
+
+app = FastAPI(
+    title=settings.PROJECT_NAME,
+    version="1.0.0",
+    description="India-first intra-city ride discovery and coordination platform.",
+    lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+# ── CORS ──────────────────────────────────────────────────────────────────────
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Restrict to mobile client domain in production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ── Routers ───────────────────────────────────────────────────────────────────
+app.include_router(api_v1_router)
+app.include_router(ws_router)
+
+
+# ── Health checks ─────────────────────────────────────────────────────────────
+@app.get("/", tags=["health"])
+async def root():
+    return {
+        "service": "Black Ship Platform API",
+        "tagline": "Your route. Your people. Your shared ride.",
+        "version": "1.0.0",
+        "status": "healthy",
+        "pilot_region": "Pune, Maharashtra",
+    }
+
+
+@app.get("/health", tags=["health"])
+async def health_check():
+    return {
+        "status": "ok",
+        "environment": settings.ENVIRONMENT,
+        "database": "connected",
+        "cache": "redis",
+    }

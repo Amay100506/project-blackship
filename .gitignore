@@ -1,0 +1,151 @@
+# ════════════════════════════════════════════════════════════════════════════
+# Black Ship — .gitignore
+# ════════════════════════════════════════════════════════════════════════════
+
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+.env/
+virtualenv/
+
+# Testing
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+htmlcov/
+
+# Type checking / linting
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# ── Environment / secrets ─────────────────────────────────────────────────────
+.env
+.env.local
+.env.production
+.env.staging
+*.env
+!.env.example
+
+# Firebase service account (NEVER commit)
+firebase-service-account.json
+*-service-account.json
+service-account*.json
+
+# Google credentials
+google-credentials.json
+
+# ── Android ───────────────────────────────────────────────────────────────────
+# Gradle
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+!gradle-wrapper.properties
+
+# Build outputs
+android/app/build/
+android/build/
+build/
+
+# Local config
+local.properties
+android/local.properties
+
+# Google Services (contains API keys — add per project if safe)
+google-services.json
+
+# Signing keystores (NEVER commit)
+*.jks
+*.keystore
+*.p12
+release.keystore
+debug.keystore
+upload-keystore.jks
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+*.ipr
+
+# ── Docker ────────────────────────────────────────────────────────────────────
+.env
+docker/.env
+
+# ── IDE / editors ─────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# ── OS generated ──────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+logs/
+*.out
+
+# ── Alembic ───────────────────────────────────────────────────────────────────
+# Keep versions tracked; ignore pyc inside
+backend/alembic/versions/__pycache__/
+
+# ── Misc ──────────────────────────────────────────────────────────────────────
+*.bak
+*.tmp
+*.orig
+.sass-cache/
+node_modules/

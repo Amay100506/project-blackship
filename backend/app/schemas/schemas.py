@@ -1,0 +1,252 @@
+"""Pydantic v2 schemas for Match, Group, Fare, Chat, Safety, Savings."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+from app.models.match import MatchStatusEnum
+from app.models.group import GroupStatusEnum, MemberRoleEnum, MemberStatusEnum
+from app.models.fare import SettlementStatusEnum
+from app.models.safety import ReportReasonEnum
+from app.models.communication import MessageTypeEnum, NotificationTypeEnum
+
+
+# ── Match ─────────────────────────────────────────────────────────────────────
+
+class MatchResponse(BaseModel):
+    id: uuid.UUID
+    journey_a_id: uuid.UUID
+    journey_b_id: uuid.UUID
+    score_pickup: float
+    score_destination: float
+    score_route: float
+    score_time: float
+    score_savings: float
+    match_score: float
+    pickup_distance_km: float
+    destination_distance_km: float
+    shared_distance_km: Optional[float] = None
+    time_gap_minutes: float
+    estimated_detour_minutes: Optional[float] = None
+    shared_fare_per_person_inr: Optional[float] = None
+    status: MatchStatusEnum
+    expires_at: Optional[datetime] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class DiscoverMatchesRequest(BaseModel):
+    journey_id: uuid.UUID
+
+
+# ── Group ─────────────────────────────────────────────────────────────────────
+
+class GroupCreate(BaseModel):
+    match_id: Optional[uuid.UUID] = None
+    name: Optional[str] = Field(None, max_length=100)
+    max_members: int = Field(4, ge=2, le=6)
+
+
+class GroupResponse(BaseModel):
+    id: uuid.UUID
+    name: Optional[str] = None
+    match_id: Optional[uuid.UUID] = None
+    status: GroupStatusEnum
+    max_members: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class MemberResponse(BaseModel):
+    id: uuid.UUID
+    group_id: uuid.UUID
+    user_id: uuid.UUID
+    journey_id: Optional[uuid.UUID] = None
+    role: MemberRoleEnum
+    status: MemberStatusEnum
+    joined_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+# ── Fare ──────────────────────────────────────────────────────────────────────
+
+class FareEstimateResponse(BaseModel):
+    id: uuid.UUID
+    group_id: uuid.UUID
+    total_distance_km: float
+    solo_fare_inr: float
+    shared_fare_per_person_inr: float
+    num_members: int
+    savings_per_person_inr: float
+    savings_pct: float
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FareSettlementCreate(BaseModel):
+    actual_distance_km: Optional[float] = None
+    payment_method: Optional[str] = Field(None, max_length=50)
+
+
+class FareSettlementResponse(BaseModel):
+    id: uuid.UUID
+    group_id: uuid.UUID
+    user_id: uuid.UUID
+    amount_inr: float
+    actual_distance_km: Optional[float] = None
+    payment_method: Optional[str] = None
+    status: SettlementStatusEnum
+    settled_at: Optional[datetime] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FareBreakdownItem(BaseModel):
+    user_id: uuid.UUID
+    name: str
+    amount_inr: float
+    distance_share_km: float
+
+
+class FareBreakdownResponse(BaseModel):
+    group_id: uuid.UUID
+    total_distance_km: float
+    total_fare_inr: float
+    per_person_base_inr: float
+    breakdown: list[FareBreakdownItem]
+
+
+# ── Chat ──────────────────────────────────────────────────────────────────────
+
+class MessageCreate(BaseModel):
+    content: str = Field(..., min_length=1, max_length=2000)
+    message_type: MessageTypeEnum = MessageTypeEnum.text
+    media_url: Optional[str] = None
+
+
+class MessageResponse(BaseModel):
+    id: uuid.UUID
+    group_id: uuid.UUID
+    sender_id: uuid.UUID
+    message_type: MessageTypeEnum
+    content: str
+    media_url: Optional[str] = None
+    is_deleted: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+# ── Safety ────────────────────────────────────────────────────────────────────
+
+class RatingCreate(BaseModel):
+    group_id: uuid.UUID
+    ratee_id: uuid.UUID
+    score: int = Field(..., ge=1, le=5)
+    comment: Optional[str] = Field(None, max_length=500)
+
+
+class RatingResponse(BaseModel):
+    id: uuid.UUID
+    group_id: uuid.UUID
+    rater_id: uuid.UUID
+    ratee_id: uuid.UUID
+    score: int
+    comment: Optional[str] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ReportCreate(BaseModel):
+    reported_id: uuid.UUID
+    group_id: Optional[uuid.UUID] = None
+    reason: ReportReasonEnum
+    description: Optional[str] = Field(None, max_length=1000)
+
+
+class ReportResponse(BaseModel):
+    id: uuid.UUID
+    reporter_id: uuid.UUID
+    reported_id: uuid.UUID
+    group_id: Optional[uuid.UUID] = None
+    reason: ReportReasonEnum
+    description: Optional[str] = None
+    is_resolved: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class SOSRequest(BaseModel):
+    group_id: Optional[uuid.UUID] = None
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    message: Optional[str] = Field(None, max_length=500)
+
+
+# ── Savings ───────────────────────────────────────────────────────────────────
+
+class SavingsSummaryResponse(BaseModel):
+    user_id: uuid.UUID
+    total_rides: int
+    total_savings_inr: float
+    avg_savings_per_ride_inr: float
+    total_distance_shared_km: float
+    co2_saved_kg: float  # rough estimate
+
+
+class SavingsHistoryItem(BaseModel):
+    group_id: uuid.UUID
+    date: datetime
+    savings_inr: float
+    shared_distance_km: float
+    num_co_riders: int
+
+
+# ── Notification ──────────────────────────────────────────────────────────────
+
+class NotificationResponse(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    notification_type: NotificationTypeEnum
+    title: str
+    body: str
+    data: Optional[str] = None
+    is_read: bool
+    sent_at: Optional[datetime] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+# ── Auth ──────────────────────────────────────────────────────────────────────
+
+class SendOTPRequest(BaseModel):
+    phone: str = Field(..., min_length=10, max_length=15)
+
+
+class VerifyOTPRequest(BaseModel):
+    firebase_id_token: str
+    name: str = Field(..., min_length=1, max_length=100)
+    fcm_token: Optional[str] = None
+
+
+class AuthResponse(BaseModel):
+    user: "UserResponse"
+    is_new_user: bool
+
+
+# avoid circular — import at bottom
+from app.schemas.user import UserResponse  # noqa: E402
+AuthResponse.model_rebuild()
