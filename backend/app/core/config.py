@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
 
     # ── Firebase ───────────────────────────────────────────────────────────────
-    FIREBASE_PROJECT_ID: str = ""
+    FIREBASE_PROJECT_ID: str = "black-ship-97637"
     FIREBASE_CREDENTIALS_PATH: str = ""  # empty → use ADC
 
     # ── Open-Source Geospatial & Routing Ecosystem ─────────────────────────────

@@ -27,6 +27,7 @@
         "backgroundColor": "#5426C9"
       },
       "package": "com.blackship.mobility",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
