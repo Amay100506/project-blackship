@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, JSONResponse
 import os
 import time
+import uuid
 
 from app.api.v1.router import api_v1_router, ws_router
 from app.core.config import settings
@@ -64,7 +65,11 @@ app = FastAPI(
 
 # ── Security & Metrics Middleware ──────────────────────────────────────────
 @app.middleware("http")
-async def add_security_and_metrics_headers(request, call_next):
+async def add_security_and_metrics_headers(request: Request, call_next):
+    # Extract or generate Request ID for distributed tracing
+    request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+    request.state.request_id = request_id
+
     start_time = time.perf_counter()
     response = await call_next(request)
     duration = time.perf_counter() - start_time
@@ -82,12 +87,41 @@ async def add_security_and_metrics_headers(request, call_next):
     )
     metrics.observe_histogram("blackship_http_request_duration_seconds", duration)
 
-    # Security Headers
+    # Security & Tracing Headers
+    response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
+
+
+# ── Global Production Exception Handler ──────────────────────────────────────
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    """Sanitize internal errors in production while logging complete diagnostic trace."""
+    request_id = getattr(request.state, "request_id", str(uuid.uuid4()))
+    logger.exception("Unhandled server exception [request_id=%s]: %s", request_id, exc)
+
+    if settings.is_production:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": "InternalServerError",
+                "message": "An unexpected error occurred. Please contact support quoting this request ID.",
+                "request_id": request_id,
+            },
+            headers={"X-Request-ID": request_id},
+        )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": "InternalServerError",
+            "message": str(exc),
+            "request_id": request_id,
+        },
+        headers={"X-Request-ID": request_id},
+    )
 
 
 # ── CORS ──────────────────────────────────────────────────────────────────────

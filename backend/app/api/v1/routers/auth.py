@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.rate_limit import RateLimiter
 from app.core.security import create_access_token, get_current_user
 from app.models.user import User
 from app.schemas.schemas import AuthResponse, OpenSourceLoginRequest, SendOTPRequest, VerifyOTPRequest
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/send-otp", response_model=Dict[str, Any])
+@router.post("/send-otp", response_model=Dict[str, Any], dependencies=[Depends(RateLimiter(requests=10, window_seconds=60, key_prefix="otp"))])
 async def send_otp(payload: SendOTPRequest):
     """Initiate phone OTP verification.
     
@@ -37,7 +38,7 @@ async def send_otp(payload: SendOTPRequest):
     }
 
 
-@router.post("/login", response_model=AuthResponse)
+@router.post("/login", response_model=AuthResponse, dependencies=[Depends(RateLimiter(requests=30, window_seconds=60, key_prefix="login"))])
 async def login_self_hosted(payload: OpenSourceLoginRequest, db: AsyncSession = Depends(get_db)):
     """100% Open-Source self-hosted authentication issuing RFC 7519 signed JWT tokens."""
     res = await db.execute(select(User).where(User.phone == payload.phone))

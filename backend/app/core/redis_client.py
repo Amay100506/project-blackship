@@ -23,6 +23,8 @@ async def get_redis() -> aioredis.Redis:
             settings.REDIS_URL,
             encoding="utf-8",
             decode_responses=True,
+            socket_connect_timeout=0.2,
+            socket_timeout=0.5,
         )
         logger.info("Redis client initialised at %s", settings.REDIS_URL)
     return _redis_client

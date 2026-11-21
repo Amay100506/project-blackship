@@ -29,12 +29,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
+# Create non-root system user and group for production container security
+RUN groupadd -g 10001 appgroup && \
+    useradd -u 10001 -g appgroup -s /bin/sh -d /app appuser
+
 COPY --from=builder /app/wheels /wheels
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir /wheels/*
 
 COPY . .
+RUN chown -R appuser:appgroup /app
+
+USER appuser
 
 EXPOSE 8000
 

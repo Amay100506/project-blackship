@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.routers.users import get_current_db_user
 from app.core.database import get_db
+from app.core.rate_limit import RateLimiter
 from app.core.redis_client import redis_client
 from app.models.journey import Journey
 from app.models.user import User
@@ -88,7 +89,7 @@ async def unblock_commuter(
     return None
 
 
-@router.post("/sos")
+@router.post("/sos", dependencies=[Depends(RateLimiter(requests=10, window_seconds=60, key_prefix="sos"))])
 async def trigger_emergency_sos(
     payload: SOSRequest,
     user: User = Depends(get_current_db_user),

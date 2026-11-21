@@ -19,13 +19,21 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 
 db_url = settings.DATABASE_URL
-# In local development without asyncpg binary, fallback to aiosqlite for schema loading/testing
+# Configure production connection pool settings for PostgreSQL
 try:
-    engine = create_async_engine(
-        db_url,
-        echo=settings.ENVIRONMENT == "development",
-        pool_pre_ping=True,
-    )
+    engine_kwargs = {
+        "echo": settings.ENVIRONMENT == "development",
+        "pool_pre_ping": True,
+    }
+    # Only PostgreSQL supports connection pool sizing arguments in SQLAlchemy
+    if "postgresql" in db_url:
+        engine_kwargs.update({
+            "pool_size": settings.DB_POOL_SIZE,
+            "max_overflow": settings.DB_MAX_OVERFLOW,
+            "pool_timeout": settings.DB_POOL_TIMEOUT,
+            "pool_recycle": settings.DB_POOL_RECYCLE,
+        })
+    engine = create_async_engine(db_url, **engine_kwargs)
 except Exception as e:
     logger.warning("Could not create async engine for %s: %s; falling back to sqlite+aiosqlite", db_url, e)
     engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)

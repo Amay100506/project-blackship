@@ -6,17 +6,31 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
+    "scheme": "blackship",
     "splash": {
       "backgroundColor": "#0A1628"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.blackship.mobility",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Black Ship requires your location to discover matching commuters along your corridor and enable real-time ride tracking.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Black Ship requires background location to verify route progress and power live safety sharing with your emergency contacts.",
+        "NSCameraUsageDescription": "Black Ship uses your camera to scan student and corporate IDs for secure community verification."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0A1628"
       },
-      "package": "com.blackship.app"
+      "package": "com.blackship.mobility",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "CAMERA",
+        "INTERNET"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
