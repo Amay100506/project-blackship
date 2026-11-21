@@ -186,10 +186,10 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             attributionControl: false
           }).setView([${pickupLat}, ${pickupLon}], 14);
 
-          // Clean, modern light CartoDB Voyager basemap
-          L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          // High-clarity, unwatermarked OpenStreetMap raster tiles
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
-            subdomains: 'abcd'
+            subdomains: ['a', 'b', 'c']
           }).addTo(map);
 
           // Add Zoom control at top right

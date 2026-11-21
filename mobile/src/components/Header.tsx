@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Platform, StatusBar } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, SPACING, FONTS, RADIUS } from '../theme';
 
 interface HeaderProps {
@@ -16,9 +17,20 @@ export const Header: React.FC<HeaderProps> = ({
   rightAction,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 44) + 6;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }]}>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.surface,
+          borderBottomColor: colors.cardBorder,
+          paddingTop: topInset,
+        },
+      ]}
+    >
       <View style={styles.leftRow}>
         {onBack && (
           <TouchableOpacity

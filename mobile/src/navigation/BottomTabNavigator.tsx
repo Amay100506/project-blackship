@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, View, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, RADIUS, FONTS, SHADOWS } from '../theme';
 import { HomeScreen } from '../screens/HomeScreen';
 import { SearchResultsScreen } from '../screens/SearchResultsScreen';
@@ -50,6 +51,9 @@ const TabItem = ({
 
 export const BottomTabNavigator = () => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomBarHeight = Platform.OS === 'ios' ? 70 + insets.bottom : Math.max(64 + insets.bottom, 68);
+  const bottomPadding = Math.max(insets.bottom, 8);
 
   return (
     <Tab.Navigator
@@ -60,6 +64,8 @@ export const BottomTabNavigator = () => {
           {
             backgroundColor: colors.surface,
             borderTopColor: colors.cardBorder,
+            height: bottomBarHeight,
+            paddingBottom: bottomPadding,
           },
           SHADOWS.md,
         ],

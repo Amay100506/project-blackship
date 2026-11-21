@@ -14,6 +14,7 @@ import {
   StatusBar,
   Image,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { LiveInteractiveMap } from '../components/LiveInteractiveMap';
 import { Card } from '../components/Card';
@@ -42,6 +43,8 @@ interface VehicleCategory {
 
 export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const topSafeInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 44) + 8;
   const {
     currentUser,
     selectedCity,
@@ -160,7 +163,16 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
 
       {/* 1. TOP HEADER: BRAND LOGO + PROFILE + NOTIFICATION */}
-      <View style={[styles.topHeader, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }]}>
+      <View
+        style={[
+          styles.topHeader,
+          {
+            backgroundColor: colors.surface,
+            borderBottomColor: colors.cardBorder,
+            paddingTop: topSafeInset,
+          },
+        ]}
+      >
         <View style={styles.brandContainer}>
           <View style={styles.logoIconBox}>
             <Image source={require('../../assets/icon.png')} style={styles.logoIconImage} resizeMode="cover" />
@@ -540,7 +552,16 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         onRequestClose={() => setSearchModalVisible(false)}
       >
         <View style={[styles.searchModalScreen, { backgroundColor: colors.background }]}>
-          <View style={[styles.searchModalTopBar, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }]}>
+          <View
+            style={[
+              styles.searchModalTopBar,
+              {
+                backgroundColor: colors.surface,
+                borderBottomColor: colors.cardBorder,
+                paddingTop: topSafeInset,
+              },
+            ]}
+          >
             <TouchableOpacity onPress={() => setSearchModalVisible(false)} style={styles.backTouch}>
               <Text style={[styles.backArrow, { color: colors.textPrimary }]}>←</Text>
             </TouchableOpacity>
@@ -606,7 +627,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: SPACING.lg,
-    paddingTop: Platform.OS === 'ios' ? 50 : 20,
     paddingBottom: SPACING.md,
     borderBottomWidth: 1.5,
   },
@@ -965,7 +985,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACING.lg,
-    paddingTop: Platform.OS === 'ios' ? 50 : 20,
     paddingBottom: SPACING.md,
     borderBottomWidth: 1.5,
   },
