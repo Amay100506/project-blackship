@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { Card } from '../components/Card';
