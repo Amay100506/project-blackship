@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   StatusBar,
+  Image,
 } from 'react-native';
 import { useTheme, RADIUS, SPACING } from '../theme';
 import { Button } from '../components/Button';
@@ -52,7 +53,7 @@ export const AuthScreen = ({ navigation }: any) => {
 
       <View style={styles.topSection}>
         <View style={styles.logoBadge}>
-          <Text style={styles.logoEmoji}>⛵</Text>
+          <Image source={require('../../assets/icon.png')} style={styles.logoImage} resizeMode="cover" />
         </View>
         <Text style={[styles.brandTitle, { color: colors.primary }]}>My White Ship</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
@@ -165,9 +166,10 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   logoBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 68,
+    height: 68,
+    borderRadius: 20,
+    overflow: 'hidden',
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -178,8 +180,9 @@ const styles = StyleSheet.create({
     elevation: 4,
     marginBottom: 12,
   },
-  logoEmoji: {
-    fontSize: 32,
+  logoImage: {
+    width: '100%',
+    height: '100%',
   },
   brandTitle: {
     fontSize: 26,

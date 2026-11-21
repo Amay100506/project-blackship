@@ -12,6 +12,7 @@ import {
   Dimensions,
   Platform,
   StatusBar,
+  Image,
 } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { LiveInteractiveMap } from '../components/LiveInteractiveMap';
@@ -161,8 +162,8 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       {/* 1. TOP HEADER: BRAND LOGO + PROFILE + NOTIFICATION */}
       <View style={[styles.topHeader, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }]}>
         <View style={styles.brandContainer}>
-          <View style={[styles.logoIconBox, { backgroundColor: colors.primary }]}>
-            <Text style={styles.logoIcon}>⛵</Text>
+          <View style={styles.logoIconBox}>
+            <Image source={require('../../assets/icon.png')} style={styles.logoIconImage} resizeMode="cover" />
           </View>
           <View>
             <Text style={[styles.brandTitle, { color: colors.primary }]}>My White Ship</Text>
@@ -589,7 +590,8 @@ const styles = StyleSheet.create({
   logoIconBox: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: 12,
+    overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
@@ -599,8 +601,9 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
-  logoIcon: {
-    fontSize: 20,
+  logoIconImage: {
+    width: '100%',
+    height: '100%',
   },
   brandTitle: {
     fontSize: 18,

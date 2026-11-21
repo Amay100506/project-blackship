@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions, StatusBar, Image } from 'react-native';
 import { useTheme, RADIUS, SPACING } from '../theme';
 import { Button } from '../components/Button';
 
@@ -51,7 +51,7 @@ export const OnboardingScreen = ({ navigation }: any) => {
       {/* Top Header with Skip */}
       <View style={styles.header}>
         <View style={styles.brandRow}>
-          <Text style={styles.brandLogo}>⛵</Text>
+          <Image source={require('../../assets/icon.png')} style={styles.brandLogoImg} />
           <Text style={[styles.brandName, { color: colors.primary }]}>My White Ship</Text>
         </View>
         <TouchableOpacity onPress={handleSkip} style={styles.skipButton}>
@@ -124,9 +124,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  brandLogo: {
-    fontSize: 22,
-    marginRight: 6,
+  brandLogoImg: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    marginRight: 8,
   },
   brandName: {
     fontSize: 18,

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Dimensions, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, StatusBar, Image } from 'react-native';
 import { RADIUS, SPACING } from '../theme';
 
 const { width } = Dimensions.get('window');
@@ -19,7 +19,11 @@ export const SplashScreen = ({ navigation }: any) => {
       {/* Main Brand Logo & Emblem */}
       <View style={styles.centerContent}>
         <View style={styles.logoBadge}>
-          <Text style={styles.logoSymbol}>⛵</Text>
+          <Image
+            source={require('../../assets/icon.png')}
+            style={styles.logoImage}
+            resizeMode="cover"
+          />
         </View>
         <Text style={styles.title}>My White Ship</Text>
         <Text style={styles.tagline}>Share Rides. Save More.</Text>
@@ -51,21 +55,23 @@ const styles = StyleSheet.create({
     marginTop: 120,
   },
   logoBadge: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+    width: 96,
+    height: 96,
+    borderRadius: 28,
+    overflow: 'hidden',
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.lg,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.3,
     shadowRadius: 18,
     elevation: 10,
   },
-  logoSymbol: {
-    fontSize: 44,
+  logoImage: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     fontSize: 32,
