@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle, TextStyle } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import { useTheme, RADIUS } from '../theme';
 
 interface BadgeProps {
   label: string;
-  variant?: 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
+  variant?: 'primary' | 'success' | 'warning' | 'danger' | 'neutral' | 'accent';
   style?: ViewStyle;
   textStyle?: TextStyle;
   icon?: React.ReactNode;
@@ -17,18 +17,22 @@ export const Badge: React.FC<BadgeProps> = ({
   textStyle,
   icon,
 }) => {
+  const { colors } = useTheme();
+
   const getColors = () => {
     switch (variant) {
       case 'success':
-        return { bg: COLORS.successLight, text: COLORS.success, border: 'rgba(16, 185, 129, 0.3)' };
+        return { bg: colors.successLight, text: colors.success, border: 'rgba(16, 185, 129, 0.35)' };
       case 'warning':
-        return { bg: COLORS.warningLight, text: COLORS.warning, border: 'rgba(245, 158, 11, 0.3)' };
+        return { bg: colors.warningLight, text: colors.warning, border: 'rgba(245, 158, 11, 0.35)' };
       case 'danger':
-        return { bg: COLORS.dangerLight, text: COLORS.danger, border: 'rgba(239, 68, 68, 0.3)' };
+        return { bg: colors.dangerLight, text: colors.danger, border: 'rgba(239, 68, 68, 0.35)' };
       case 'neutral':
-        return { bg: COLORS.surfaceLight, text: COLORS.textSecondary, border: COLORS.cardBorder };
+        return { bg: colors.surfaceLight, text: colors.textSecondary, border: colors.cardBorder };
+      case 'accent':
+        return { bg: 'rgba(6, 182, 212, 0.15)', text: colors.accent, border: 'rgba(6, 182, 212, 0.35)' };
       default:
-        return { bg: 'rgba(37, 99, 235, 0.15)', text: COLORS.primaryLight, border: 'rgba(37, 99, 235, 0.3)' };
+        return { bg: 'rgba(59, 130, 246, 0.15)', text: colors.primaryLight, border: 'rgba(59, 130, 246, 0.35)' };
     }
   };
 
@@ -55,9 +59,9 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   text: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
 });

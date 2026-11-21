@@ -1,26 +1,27 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, Alert } from 'react-native';
-import { COLORS, FONTS, SPACING, RADIUS } from '../theme';
+import { View, Text, StyleSheet, ScrollView, Switch, Alert, TouchableOpacity } from 'react-native';
+import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 
 export const SettingsScreen = ({ navigation }: any) => {
+  const { colors, isDark, toggleTheme } = useTheme();
   const [notifications, setNotifications] = useState(true);
   const [exactLocation, setExactLocation] = useState(true);
   const [corporateSharing, setCorporateSharing] = useState(true);
 
   const handleDeleteAccount = () => {
     Alert.alert(
-      'Delete Account (India DPDP Act)?',
-      'This will permanently erase your profile, travel history, and personal data from our systems in accordance with the Digital Personal Data Protection Act, 2023. This action cannot be undone.',
+      'Erase Data & Delete Account (DPDP Act)?',
+      'This will permanently delete your identity, saved commute corridors, and rating history from Black Ship in compliance with the Digital Personal Data Protection Act, 2023. This action is irreversible.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Permanently Delete',
+          text: 'Permanently Erase',
           style: 'destructive',
           onPress: () => {
-            Alert.alert('Account Deleted', 'Your data has been wiped.');
+            Alert.alert('Account Erased', 'Your profile and travel telemetry have been wiped.');
             navigation.replace('Auth');
           },
         },
@@ -36,65 +37,95 @@ export const SettingsScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title="Settings & Privacy"
-        subtitle="Preferences & DPDP Compliance"
+        subtitle="Preferences & India DPDP Act Compliance"
         onBack={() => navigation.goBack()}
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
-        {/* Commute Preferences */}
-        <Text style={styles.sectionTitle}>PREFERENCES</Text>
-        <Card>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Appearance & Theme Selector */}
+        <Text style={[styles.sectionHeading, { color: colors.textMuted }]}>APPEARANCE</Text>
+        <Card style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}>
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Ride Match Notifications</Text>
-              <Text style={styles.settingSub}>Alert when high-overlap co-commuters publish trips</Text>
+              <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>Dark Mode</Text>
+              <Text style={[styles.settingSub, { color: colors.textSecondary }]}>
+                {isDark ? 'Cosmic Dark Navy Active' : 'Clean Porcelain Light Active'}
+              </Text>
+            </View>
+            <Switch
+              value={isDark}
+              onValueChange={toggleTheme}
+              trackColor={{ false: colors.surfaceLight, true: colors.primary }}
+            />
+          </View>
+        </Card>
+
+        {/* Commute Preferences */}
+        <Text style={[styles.sectionHeading, { color: colors.textMuted }]}>COMMUTE PREFERENCES</Text>
+        <Card style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>Corridor Match Alerts</Text>
+              <Text style={[styles.settingSub, { color: colors.textSecondary }]}>
+                Push notifications when high-overlap co-riders publish trips
+              </Text>
             </View>
             <Switch
               value={notifications}
               onValueChange={setNotifications}
-              trackColor={{ false: COLORS.surfaceLight, true: COLORS.primary }}
+              trackColor={{ false: colors.surfaceLight, true: colors.primary }}
             />
           </View>
-          <View style={styles.divider} />
+
+          <View style={[styles.divider, { backgroundColor: colors.cardBorder }]} />
+
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Precise GPS Telemetry</Text>
-              <Text style={styles.settingSub}>Turn off to use approximate 500m fuzzy pickup zones</Text>
+              <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>High Precision Telemetry</Text>
+              <Text style={[styles.settingSub, { color: colors.textSecondary }]}>
+                Turn off to use privacy-preserving approximate 500m pickup spots
+              </Text>
             </View>
             <Switch
               value={exactLocation}
               onValueChange={setExactLocation}
-              trackColor={{ false: COLORS.surfaceLight, true: COLORS.primary }}
+              trackColor={{ false: colors.surfaceLight, true: colors.primary }}
             />
           </View>
-          <View style={styles.divider} />
+
+          <View style={[styles.divider, { backgroundColor: colors.cardBorder }]} />
+
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Corporate Trust Circles</Text>
-              <Text style={styles.settingSub}>Show profile to verified colleagues in Hinjewadi IT Park</Text>
+              <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>Corporate Trust Circles</Text>
+              <Text style={[styles.settingSub, { color: colors.textSecondary }]}>
+                Share trips with verified coworkers across Hinjewadi Phase 1, 2, 3
+              </Text>
             </View>
             <Switch
               value={corporateSharing}
               onValueChange={setCorporateSharing}
-              trackColor={{ false: COLORS.surfaceLight, true: COLORS.primary }}
+              trackColor={{ false: colors.surfaceLight, true: colors.primary }}
             />
           </View>
         </Card>
 
         {/* DPDP Act 2023 Compliance */}
-        <Text style={styles.sectionTitle}>DATA PRIVACY & DPDP ACT COMPLIANCE</Text>
-        <Card>
-          <Text style={styles.dpdpNotice}>
-            In compliance with India's Digital Personal Data Protection Act, 2023, you hold the right to access, rectify, and erase your personal telemetry and identity data.
+        <Text style={[styles.sectionHeading, { color: colors.textMuted }]}>
+          DATA PRIVACY (INDIA DPDP ACT 2023)
+        </Text>
+        <Card style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}>
+          <Text style={[styles.dpdpNotice, { color: colors.textSecondary }]}>
+            In compliance with India's Digital Personal Data Protection Act, 2023, you hold the legal right to access, rectify, and permanently erase your personal telemetry and identity data.
           </Text>
           <Button
-            title="Download My Personal Travel Data"
+            title="Download Personal Travel Data (JSON)"
             variant="outline"
             size="sm"
-            onPress={() => Alert.alert('Data Export', 'An encrypted JSON export will be emailed.')}
+            onPress={() => Alert.alert('Data Export Initiated', 'An encrypted export has been queued.')}
             style={{ marginTop: SPACING.sm }}
           />
         </Card>
@@ -108,13 +139,15 @@ export const SettingsScreen = ({ navigation }: any) => {
             style={{ marginBottom: SPACING.sm }}
           />
           <Button
-            title="Delete Account & Erase Data"
+            title="Delete Account & Erase All Data"
             variant="danger"
             onPress={handleDeleteAccount}
           />
         </View>
 
-        <Text style={styles.versionText}>Black Ship Platform v1.0.0 (Pune Build 2026)</Text>
+        <Text style={[styles.versionText, { color: colors.textMuted }]}>
+          Black Ship Platform • v1.0.0 Production Build (Pune Pilot)
+        </Text>
       </ScrollView>
     </View>
   );
@@ -123,15 +156,14 @@ export const SettingsScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   content: {
     padding: SPACING.md,
   },
-  sectionTitle: {
+  sectionHeading: {
     ...FONTS.caption,
-    color: COLORS.textMuted,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
     letterSpacing: 1,
     marginTop: SPACING.md,
     marginBottom: SPACING.xs,
@@ -140,6 +172,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingVertical: 2,
   },
   settingLabel: {
     ...FONTS.semiBold,
@@ -147,18 +180,17 @@ const styles = StyleSheet.create({
   },
   settingSub: {
     ...FONTS.caption,
-    color: COLORS.textSecondary,
+    fontSize: 11,
     marginTop: 2,
-    paddingRight: 8,
+    paddingRight: 10,
   },
   divider: {
     height: 1,
-    backgroundColor: COLORS.cardBorder,
     marginVertical: SPACING.sm,
   },
   dpdpNotice: {
     ...FONTS.caption,
-    color: COLORS.textSecondary,
+    fontSize: 11,
     lineHeight: 18,
   },
   actions: {
@@ -168,7 +200,7 @@ const styles = StyleSheet.create({
   versionText: {
     ...FONTS.caption,
     textAlign: 'center',
-    color: COLORS.textMuted,
-    marginBottom: SPACING.xl,
+    fontSize: 11,
+    marginBottom: SPACING.xxl,
   },
 });

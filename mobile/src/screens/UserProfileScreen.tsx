@@ -1,12 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { COLORS, FONTS, SPACING, RADIUS } from '../theme';
+import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { Card } from '../components/Card';
 import { Badge } from '../components/Badge';
 import { useRideStore } from '../store/useRideStore';
 
 export const UserProfileScreen = ({ navigation }: any) => {
+  const { colors, isDark, toggleTheme } = useTheme();
   const { currentUser } = useRideStore();
 
   const user = currentUser || {
@@ -22,101 +23,118 @@ export const UserProfileScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
-        title="Profile"
-        subtitle="Manage Account & Verification"
+        title="Profile & Trust"
+        subtitle="Manage Account & Verification Dossier"
         rightAction={
           <TouchableOpacity
-            style={styles.settingsBtn}
+            style={[styles.settingsBtn, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
             onPress={() => navigation.navigate('Settings')}
           >
-            <Text style={{ fontSize: 18 }}>⚙️</Text>
+            <Text style={{ fontSize: 16 }}>⚙️</Text>
           </TouchableOpacity>
         }
       />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Profile Card */}
-        <Card variant="highlight" style={styles.profileCard}>
-          <View style={styles.avatar}>
+        {/* Profile Dossier Hero */}
+        <Card variant="highlight" style={[styles.profileCard, { backgroundColor: colors.surface }]}>
+          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
             <Text style={styles.avatarText}>{user.name?.[0] || 'R'}</Text>
           </View>
           <View style={styles.nameRow}>
-            <Text style={styles.name}>{user.name}</Text>
-            {user.is_verified && <Text style={styles.verifiedTick}> ✓</Text>}
+            <Text style={[styles.name, { color: colors.textPrimary }]}>{user.name}</Text>
+            {user.is_verified && <Text style={[styles.verifiedTick, { color: colors.success }]}> ✓</Text>}
           </View>
-          <Text style={styles.phone}>{user.phone}</Text>
-          <Text style={styles.email}>{user.email || 'corporate.user@tcs.com'}</Text>
+          <Text style={[styles.phone, { color: colors.textSecondary }]}>{user.phone}</Text>
+          <Text style={[styles.email, { color: colors.textMuted }]}>{user.email || 'corporate.user@tcs.com'}</Text>
 
           <View style={styles.badgeRow}>
-            <Badge label="PHONE VERIFIED" variant="success" />
+            <Badge label="PHONE OTP VERIFIED" variant="success" />
             <Badge label="IDENTITY VERIFIED" variant="primary" />
           </View>
         </Card>
 
-        {/* Reputation Stats */}
+        {/* Reputation Metric Tiles */}
         <View style={styles.statsRow}>
-          <Card style={styles.statCard}>
-            <Text style={styles.statVal}>★ {user.avg_rating || '4.9'}</Text>
-            <Text style={styles.statLbl}>RATING</Text>
+          <Card style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+            <Text style={[styles.statVal, { color: colors.warning }]}>★ {user.avg_rating || '4.9'}</Text>
+            <Text style={[styles.statLbl, { color: colors.textMuted }]}>REPUTATION</Text>
           </Card>
-          <Card style={styles.statCard}>
-            <Text style={styles.statVal}>{user.total_rides || '42'}</Text>
-            <Text style={styles.statLbl}>SHARED RIDES</Text>
+          <Card style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+            <Text style={[styles.statVal, { color: colors.textPrimary }]}>{user.total_rides || '42'}</Text>
+            <Text style={[styles.statLbl, { color: colors.textMuted }]}>SHARED RIDES</Text>
           </Card>
-          <Card style={styles.statCard}>
-            <Text style={[styles.statVal, { color: COLORS.success }]}>100%</Text>
-            <Text style={styles.statLbl}>RELIABILITY</Text>
+          <Card style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+            <Text style={[styles.statVal, { color: colors.success }]}>100%</Text>
+            <Text style={[styles.statLbl, { color: colors.textMuted }]}>RELIABILITY</Text>
           </Card>
         </View>
 
-        {/* Regular Commute Addresses */}
-        <Text style={styles.sectionTitle}>SAVED COMMUTE CORRIDORS</Text>
-        <Card>
+        {/* Regular Commute Corridors */}
+        <Text style={[styles.sectionHeading, { color: colors.textMuted }]}>SAVED COMMUTE HUBS</Text>
+        <Card style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}>
           <View style={styles.addressItem}>
             <Text style={styles.addrIcon}>🏠</Text>
             <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.addrTitle}>Home</Text>
-              <Text style={styles.addrText}>{user.home_address || 'Wakad Chowk, Pune'}</Text>
+              <Text style={[styles.addrTitle, { color: colors.textPrimary }]}>Home Base</Text>
+              <Text style={[styles.addrText, { color: colors.textSecondary }]}>{user.home_address || 'Wakad Chowk, Pune'}</Text>
             </View>
           </View>
-          <View style={styles.divider} />
+
+          <View style={[styles.divider, { backgroundColor: colors.cardBorder }]} />
+
           <View style={styles.addressItem}>
             <Text style={styles.addrIcon}>🏢</Text>
             <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.addrTitle}>Office</Text>
-              <Text style={styles.addrText}>
+              <Text style={[styles.addrTitle, { color: colors.textPrimary }]}>Workplace Hub</Text>
+              <Text style={[styles.addrText, { color: colors.textSecondary }]}>
                 {user.work_address || 'TCS Sahyadri Park, Hinjewadi Phase 3'}
               </Text>
             </View>
           </View>
         </Card>
 
-        {/* Quick Hub Navigation */}
-        <Text style={styles.sectionTitle}>SECURITY & PRIVACY</Text>
-        <Card onPress={() => navigation.navigate('Verification')}>
+        {/* Quick Hub Navigation Cards */}
+        <Text style={[styles.sectionHeading, { color: colors.textMuted }]}>TRUST & SECURITY</Text>
+        <Card
+          style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}
+          onPress={() => navigation.navigate('Verification')}
+        >
           <View style={styles.navRow}>
-            <Text style={styles.navLabel}>🛡️ Verification Center</Text>
-            <Badge label="LEVEL 3" variant="success" />
+            <Text style={[styles.navLabel, { color: colors.textPrimary }]}>🛡️ Verification Center</Text>
+            <Badge label="TIER 3 (GOVT + CORP)" variant="success" />
           </View>
         </Card>
-        <Card onPress={() => navigation.navigate('SafetyCentre')}>
+
+        <Card
+          style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}
+          onPress={() => navigation.navigate('SafetyCentre')}
+        >
           <View style={styles.navRow}>
-            <Text style={styles.navLabel}>🚨 Safety Centre & Emergency SOS</Text>
-            <Text style={styles.navArrow}>›</Text>
+            <Text style={[styles.navLabel, { color: colors.textPrimary }]}>🚨 Safety Centre & Emergency SOS</Text>
+            <Text style={[styles.navArrow, { color: colors.textMuted }]}>›</Text>
           </View>
         </Card>
-        <Card onPress={() => navigation.navigate('Communities')}>
+
+        <Card
+          style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}
+          onPress={() => navigation.navigate('Communities')}
+        >
           <View style={styles.navRow}>
-            <Text style={styles.navLabel}>👥 Communities & Trust Circles</Text>
-            <Text style={styles.navArrow}>›</Text>
+            <Text style={[styles.navLabel, { color: colors.textPrimary }]}>👥 Communities & Trust Circles</Text>
+            <Text style={[styles.navArrow, { color: colors.textMuted }]}>›</Text>
           </View>
         </Card>
-        <Card onPress={() => navigation.navigate('Settings')}>
+
+        <Card
+          style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}
+          onPress={() => navigation.navigate('Settings')}
+        >
           <View style={styles.navRow}>
-            <Text style={styles.navLabel}>⚙️ Settings & DPDP Data Privacy</Text>
-            <Text style={styles.navArrow}>›</Text>
+            <Text style={[styles.navLabel, { color: colors.textPrimary }]}>⚙️ Settings & DPDP Privacy</Text>
+            <Text style={[styles.navArrow, { color: colors.textMuted }]}>›</Text>
           </View>
         </Card>
       </ScrollView>
@@ -127,36 +145,36 @@ export const UserProfileScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   settingsBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.surfaceLight,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   content: {
     padding: SPACING.md,
+    paddingBottom: SPACING.xxl,
   },
   profileCard: {
     alignItems: 'center',
     paddingVertical: SPACING.lg,
+    borderRadius: RADIUS.xl,
   },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: COLORS.primary,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.sm,
   },
   avatarText: {
-    fontSize: 26,
-    color: COLORS.white,
-    fontWeight: '700',
+    fontSize: 28,
+    color: '#FFF',
+    fontWeight: '800',
   },
   nameRow: {
     flexDirection: 'row',
@@ -167,19 +185,16 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   verifiedTick: {
-    color: COLORS.success,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   phone: {
     ...FONTS.caption,
-    color: COLORS.textSecondary,
     marginTop: 2,
   },
   email: {
     ...FONTS.caption,
-    color: COLORS.textMuted,
-    marginTop: 2,
+    marginTop: 1,
   },
   badgeRow: {
     flexDirection: 'row',
@@ -195,6 +210,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingVertical: 12,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
   },
   statVal: {
     ...FONTS.bold,
@@ -202,14 +219,14 @@ const styles = StyleSheet.create({
   },
   statLbl: {
     ...FONTS.caption,
-    color: COLORS.textMuted,
     fontSize: 9,
+    fontWeight: '700',
     marginTop: 2,
   },
-  sectionTitle: {
+  sectionHeading: {
     ...FONTS.caption,
-    color: COLORS.textMuted,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
     letterSpacing: 1,
     marginTop: SPACING.md,
     marginBottom: SPACING.xs,
@@ -227,12 +244,11 @@ const styles = StyleSheet.create({
   },
   addrText: {
     ...FONTS.caption,
-    color: COLORS.textSecondary,
+    fontSize: 11,
     marginTop: 2,
   },
   divider: {
     height: 1,
-    backgroundColor: COLORS.cardBorder,
     marginVertical: SPACING.sm,
   },
   navRow: {
@@ -245,7 +261,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   navArrow: {
-    color: COLORS.textMuted,
     fontSize: 20,
   },
 });

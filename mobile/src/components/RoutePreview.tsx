@@ -1,6 +1,6 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { COLORS, SPACING, RADIUS, FONTS } from '../theme';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { useTheme, SPACING, RADIUS, FONTS } from '../theme';
 import { Badge } from './Badge';
 
 interface RoutePreviewProps {
@@ -11,6 +11,7 @@ interface RoutePreviewProps {
   detourMin?: number;
   score?: number;
   savingsInr?: number;
+  interactive?: boolean;
 }
 
 export const RoutePreview: React.FC<RoutePreviewProps> = ({
@@ -21,84 +22,119 @@ export const RoutePreview: React.FC<RoutePreviewProps> = ({
   detourMin,
   score,
   savingsInr,
+  interactive = true,
 }) => {
+  const { colors } = useTheme();
+  const [expanded, setExpanded] = useState(false);
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
       {score !== undefined && (
-        <View style={styles.scoreRow}>
+        <View style={[styles.scoreRow, { borderBottomColor: colors.cardBorder }]}>
           <Badge
-            label={`${Math.round(score)}% Compatibility`}
+            label={`${Math.round(score)}% Route Compatibility`}
             variant={score >= 80 ? 'success' : score >= 60 ? 'warning' : 'neutral'}
           />
           {savingsInr !== undefined && (
-            <Text style={styles.savingsText}>Save ~₹{Math.round(savingsInr)}</Text>
+            <Text style={[styles.savingsText, { color: colors.success }]}>
+              Save ~₹{Math.round(savingsInr)}
+            </Text>
           )}
         </View>
       )}
 
       <View style={styles.timeline}>
-        {/* Pickup */}
+        {/* Pickup Stop */}
         <View style={styles.stopRow}>
-          <View style={[styles.dot, { backgroundColor: COLORS.success }]} />
+          <View style={[styles.dot, { backgroundColor: colors.success, borderColor: colors.white }]} />
           <View style={styles.addressContainer}>
-            <Text style={styles.label}>PICKUP</Text>
-            <Text style={styles.addressText} numberOfLines={1}>
+            <Text style={[styles.label, { color: colors.textMuted }]}>PICKUP SPOT</Text>
+            <Text style={[styles.addressText, { color: colors.textPrimary }]} numberOfLines={1}>
               {pickupAddress || 'Current Location'}
             </Text>
           </View>
         </View>
 
-        {/* Corridor line with metrics */}
-        <View style={styles.lineSegment}>
-          <View style={styles.dashedLine} />
-          {(distanceKm || durationMin || detourMin) && (
-            <View style={styles.metricsPill}>
-              {distanceKm && <Text style={styles.metricText}>{distanceKm} km</Text>}
-              {detourMin !== undefined && (
-                <Text style={[styles.metricText, { color: COLORS.warning }]}>
-                  +{detourMin}m detour
-                </Text>
-              )}
-            </View>
-          )}
+        {/* Corridor Line Segment */}
+        <View style={[styles.lineSegment, { borderLeftColor: colors.cardBorder }]}>
+          <View style={styles.metricsPill}>
+            {distanceKm && (
+              <View style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+                <Text style={[styles.metricText, { color: colors.textSecondary }]}>{distanceKm} km</Text>
+              </View>
+            )}
+            {durationMin && (
+              <View style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+                <Text style={[styles.metricText, { color: colors.textSecondary }]}>~{durationMin} mins</Text>
+              </View>
+            )}
+            {detourMin !== undefined && (
+              <View style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+                <Text style={[styles.metricText, { color: colors.warning }]}>+{detourMin}m detour</Text>
+              </View>
+            )}
+          </View>
         </View>
 
-        {/* Destination */}
+        {/* Destination Stop */}
         <View style={styles.stopRow}>
-          <View style={[styles.dot, { backgroundColor: COLORS.primary }]} />
+          <View style={[styles.dot, { backgroundColor: colors.primary, borderColor: colors.white }]} />
           <View style={styles.addressContainer}>
-            <Text style={styles.label}>DESTINATION</Text>
-            <Text style={styles.addressText} numberOfLines={1}>
+            <Text style={[styles.label, { color: colors.textMuted }]}>DESTINATION</Text>
+            <Text style={[styles.addressText, { color: colors.textPrimary }]} numberOfLines={1}>
               {destinationAddress || 'Drop Location'}
             </Text>
           </View>
         </View>
       </View>
+
+      {/* Expandable Step-by-Step Waypoint Timeline */}
+      {interactive && (
+        <TouchableOpacity
+          onPress={() => setExpanded(!expanded)}
+          activeOpacity={0.7}
+          style={[styles.expandToggle, { borderTopColor: colors.cardBorder }]}
+        >
+          <Text style={[styles.expandText, { color: colors.primaryLight }]}>
+            {expanded ? 'Hide corridor details ▲' : 'View corridor waypoints ▼'}
+          </Text>
+        </TouchableOpacity>
+      )}
+
+      {expanded && (
+        <View style={[styles.stepsBox, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+          <Text style={[styles.stepLine, { color: colors.textSecondary }]}>
+            1. Boarding at Wakad Datta Mandir signal (walk 200m)
+          </Text>
+          <Text style={[styles.stepLine, { color: colors.textSecondary }]}>
+            2. Direct run via Wakad Flyover & NH-48 Bypass
+          </Text>
+          <Text style={[styles.stepLine, { color: colors.textSecondary }]}>
+            3. Drop at Hinjewadi Phase 1 Wipro Circle Gate 2
+          </Text>
+        </View>
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: COLORS.surface,
     padding: SPACING.md,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-    marginVertical: SPACING.sm,
+    marginVertical: SPACING.xs,
   },
   scoreRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.sm,
     paddingBottom: SPACING.xs,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.cardBorder,
   },
   savingsText: {
-    color: COLORS.success,
-    fontWeight: '700',
+    fontWeight: '800',
     fontSize: 14,
   },
   timeline: {
@@ -112,42 +148,66 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
+    borderWidth: 1.5,
     marginRight: SPACING.sm,
   },
   addressContainer: {
     flex: 1,
   },
   label: {
-    fontSize: 10,
-    color: COLORS.textMuted,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
   addressText: {
-    ...FONTS.medium,
-    color: COLORS.textPrimary,
-    marginTop: 2,
+    ...FONTS.semiBold,
+    fontSize: 13,
+    marginTop: 1,
   },
   lineSegment: {
     marginLeft: 4,
-    height: 28,
+    height: 36,
     borderLeftWidth: 2,
-    borderLeftColor: COLORS.cardBorder,
     borderStyle: 'dashed',
     justifyContent: 'center',
-    paddingLeft: 16,
+    paddingLeft: 14,
   },
-  dashedLine: {},
   metricsPill: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
+  },
+  chip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.xs,
+    borderWidth: 1,
   },
   metricText: {
     ...FONTS.caption,
-    color: COLORS.textSecondary,
-    backgroundColor: COLORS.surfaceLight,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: RADIUS.sm,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  expandToggle: {
+    marginTop: SPACING.sm,
+    paddingTop: SPACING.xs,
+    borderTopWidth: 1,
+    alignItems: 'center',
+  },
+  expandText: {
+    ...FONTS.caption,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  stepsBox: {
+    marginTop: SPACING.xs,
+    padding: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    gap: 4,
+  },
+  stepLine: {
+    ...FONTS.caption,
+    fontSize: 11,
+    lineHeight: 16,
   },
 });

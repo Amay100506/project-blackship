@@ -7,12 +7,12 @@ import {
   ViewStyle,
   TextStyle,
 } from 'react-native';
-import { COLORS, SPACING, RADIUS } from '../theme';
+import { useTheme, RADIUS, SHADOWS } from '../theme';
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'success';
+  variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'success' | 'ghost';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   disabled?: boolean;
@@ -32,42 +32,48 @@ export const Button: React.FC<ButtonProps> = ({
   textStyle,
   icon,
 }) => {
+  const { colors } = useTheme();
+
   const getBackgroundColor = () => {
-    if (disabled) return COLORS.surfaceLight;
+    if (disabled) return colors.surfaceLight;
     switch (variant) {
       case 'primary':
-        return COLORS.primary;
+        return colors.primary;
       case 'secondary':
-        return COLORS.surfaceLight;
+        return colors.surfaceLight;
       case 'danger':
-        return COLORS.danger;
+        return colors.danger;
       case 'success':
-        return COLORS.success;
+        return colors.success;
       case 'outline':
+      case 'ghost':
         return 'transparent';
     }
   };
 
   const getBorderColor = () => {
-    if (variant === 'outline') return COLORS.cardBorder;
-    if (variant === 'danger') return COLORS.danger;
+    if (variant === 'outline') return colors.cardBorder;
+    if (variant === 'danger') return colors.danger;
+    if (variant === 'primary') return colors.primary;
     return 'transparent';
   };
 
   const getTextColor = () => {
-    if (disabled) return COLORS.textMuted;
-    if (variant === 'outline') return COLORS.textPrimary;
-    return COLORS.white;
+    if (disabled) return colors.textMuted;
+    if (variant === 'outline') return colors.textPrimary;
+    if (variant === 'ghost') return colors.primaryLight;
+    if (variant === 'secondary') return colors.textPrimary;
+    return colors.white;
   };
 
   const getPadding = () => {
     switch (size) {
       case 'sm':
-        return { paddingVertical: 8, paddingHorizontal: 12 };
+        return { paddingVertical: 8, paddingHorizontal: 14 };
       case 'lg':
         return { paddingVertical: 16, paddingHorizontal: 24 };
       default:
-        return { paddingVertical: 12, paddingHorizontal: 18 };
+        return { paddingVertical: 12, paddingHorizontal: 20 };
     }
   };
 
@@ -83,18 +89,23 @@ export const Button: React.FC<ButtonProps> = ({
           backgroundColor: getBackgroundColor(),
           borderColor: getBorderColor(),
         },
+        variant === 'primary' ? SHADOWS.sm : {},
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={COLORS.white} />
+        <ActivityIndicator size="small" color={getTextColor()} />
       ) : (
         <>
           {icon}
           <Text
             style={[
               styles.text,
-              { color: getTextColor(), fontSize: size === 'sm' ? 12 : size === 'lg' ? 16 : 14 },
+              {
+                color: getTextColor(),
+                fontSize: size === 'sm' ? 12 : size === 'lg' ? 16 : 14,
+                fontWeight: size === 'lg' ? '700' : '600',
+              },
               icon ? { marginLeft: 8 } : {},
               textStyle,
             ]}
@@ -116,7 +127,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: {
-    fontWeight: '600',
     textAlign: 'center',
+    letterSpacing: 0.2,
   },
 });

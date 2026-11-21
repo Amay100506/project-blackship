@@ -1,89 +1,170 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { COLORS, FONTS, SPACING } from '../theme';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
-import { Card } from '../components/Card';
-import { Badge } from '../components/Badge';
-import { Button } from '../components/Button';
-import { RoutePreview } from '../components/RoutePreview';
+import { JourneyCard, JourneyCardData } from '../components/JourneyCard';
 import { useRideStore } from '../store/useRideStore';
 
-export const SearchResultsScreen = ({ navigation }: any) => {
-  const { discoveredMatches, selectMatch } = useRideStore();
+const SEARCH_RESULTS: JourneyCardData[] = [
+  {
+    id: 'res_1',
+    userName: 'Ananya Deshmukh',
+    userRating: 4.95,
+    userVerified: true,
+    userOrg: 'Infosys Pune',
+    vehicleCategory: 'cab',
+    seatsOpen: 2,
+    departureTimeText: 'Leaves in 12 mins',
+    pickupAddress: 'Wakad Datta Mandir',
+    destinationAddress: 'Hinjewadi Phase 1 (Infosys/Wipro Circle)',
+    distanceKm: 7.2,
+    durationMin: 18,
+    detourMin: 3.5,
+    matchScore: 92,
+    sharedFareInr: 120,
+    soloFareInr: 240,
+  },
+  {
+    id: 'res_2',
+    userName: 'Pooja Kulkarni',
+    userRating: 4.88,
+    userVerified: true,
+    userOrg: 'TCS Hinjewadi',
+    vehicleCategory: 'auto',
+    seatsOpen: 1,
+    departureTimeText: 'Leaves in 18 mins',
+    pickupAddress: 'Wakad Chowk Bus Stand',
+    destinationAddress: 'Hinjewadi Phase 2 (Infosys Circle)',
+    distanceKm: 7.8,
+    durationMin: 22,
+    detourMin: 2.0,
+    matchScore: 88,
+    sharedFareInr: 65,
+    soloFareInr: 130,
+  },
+  {
+    id: 'res_3',
+    userName: 'Vikram Mehta',
+    userRating: 4.92,
+    userVerified: true,
+    userOrg: 'Barclays EON',
+    vehicleCategory: 'car',
+    seatsOpen: 3,
+    departureTimeText: 'Leaves in 25 mins',
+    pickupAddress: 'Baner High Street',
+    destinationAddress: 'Hinjewadi Phase 3 (Megapolis)',
+    distanceKm: 11.5,
+    durationMin: 26,
+    detourMin: 4.0,
+    matchScore: 84,
+    sharedFareInr: 90,
+    soloFareInr: 220,
+  },
+];
 
-  const handleSelect = (match: any) => {
-    selectMatch(match);
-    navigation.navigate('MatchingDetails', { matchId: match.id });
+export const SearchResultsScreen = ({ navigation }: any) => {
+  const { colors, isDark } = useTheme();
+  const { selectMatch } = useRideStore();
+  const [filterMode, setFilterMode] = useState<'highest' | 'detour' | 'savings'>('highest');
+
+  const handleSelect = (item: JourneyCardData) => {
+    selectMatch({
+      id: item.id,
+      journey_a_id: 'j1',
+      journey_b_id: 'j2',
+      score_pickup: 88,
+      score_destination: 92,
+      score_route: 90,
+      score_time: 94,
+      score_savings: 86,
+      match_score: item.matchScore,
+      pickup_distance_km: 0.3,
+      destination_distance_km: 0.2,
+      shared_distance_km: item.distanceKm,
+      time_gap_minutes: 6,
+      estimated_detour_minutes: item.detourMin,
+      shared_fare_per_person_inr: item.sharedFareInr,
+      status: 'suggested',
+      counterpart_name: item.userName,
+      counterpart_rating: item.userRating,
+      counterpart_verified: item.userVerified,
+      created_at: new Date().toISOString(),
+    });
+    navigation.navigate('MatchingDetails', { matchId: item.id });
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title="Matching Journeys"
         subtitle="Ranked by 5-Factor Geospatial Compatibility"
         onBack={() => navigation.goBack()}
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.infoBanner}>
-          <Text style={styles.infoText}>
-            💡 Scores weighted: Route Overlap (25%), Proximity (40%), Time (15%), Savings (20%).
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Formula Explanation Banner */}
+        <View style={[styles.infoBanner, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
+          <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+            💡 <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Scoring Weight:</Text> Route Overlap (25%), Proximity (40%), Time Gap (15%), Net Savings (20%).
           </Text>
         </View>
 
-        {discoveredMatches.map((m, idx) => (
-          <Card key={m.id} onPress={() => handleSelect(m)}>
-            <View style={styles.headerRow}>
-              <View>
-                <View style={styles.nameRow}>
-                  <Text style={styles.name}>{m.counterpart_name || 'Verified Commuter'}</Text>
-                  {m.counterpart_verified && <Text style={styles.check}> ✓</Text>}
-                </View>
-                <Text style={styles.rating}>★ {m.counterpart_rating || '4.9'} • IT Professional</Text>
-              </View>
-              <Badge
-                label={`#${idx + 1} • ${m.match_score}% Match`}
-                variant={m.match_score >= 80 ? 'success' : 'warning'}
-              />
-            </View>
+        {/* Sort Filter Tabs */}
+        <View style={styles.sortRow}>
+          <TouchableOpacity
+            onPress={() => setFilterMode('highest')}
+            style={[
+              styles.sortChip,
+              {
+                backgroundColor: filterMode === 'highest' ? colors.primary : colors.surface,
+                borderColor: filterMode === 'highest' ? colors.primary : colors.cardBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.sortText, { color: filterMode === 'highest' ? colors.white : colors.textSecondary }]}>
+              Highest Match
+            </Text>
+          </TouchableOpacity>
 
-            <RoutePreview
-              pickupAddress="Wakad Datta Mandir"
-              destinationAddress="Hinjewadi Phase 1 (Infosys/Wipro Circle)"
-              distanceKm={m.shared_distance_km || 7.2}
-              detourMin={m.estimated_detour_minutes || 3}
-              score={m.match_score}
-              savingsInr={120}
-            />
+          <TouchableOpacity
+            onPress={() => setFilterMode('detour')}
+            style={[
+              styles.sortChip,
+              {
+                backgroundColor: filterMode === 'detour' ? colors.primary : colors.surface,
+                borderColor: filterMode === 'detour' ? colors.primary : colors.cardBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.sortText, { color: filterMode === 'detour' ? colors.white : colors.textSecondary }]}>
+              Lowest Detour
+            </Text>
+          </TouchableOpacity>
 
-            <View style={styles.factorsRow}>
-              <View style={styles.factorItem}>
-                <Text style={styles.factorLabel}>Pickup</Text>
-                <Text style={styles.factorVal}>{m.pickup_distance_km || 0.4} km</Text>
-              </View>
-              <View style={styles.factorItem}>
-                <Text style={styles.factorLabel}>Detour</Text>
-                <Text style={styles.factorVal}>+{m.estimated_detour_minutes || 3.5}m</Text>
-              </View>
-              <View style={styles.factorItem}>
-                <Text style={styles.factorLabel}>Time Gap</Text>
-                <Text style={styles.factorVal}>±{m.time_gap_minutes || 5}m</Text>
-              </View>
-              <View style={styles.factorItem}>
-                <Text style={styles.factorLabel}>You Pay</Text>
-                <Text style={[styles.factorVal, { color: COLORS.success }]}>
-                  ₹{m.shared_fare_per_person_inr || 120}
-                </Text>
-              </View>
-            </View>
+          <TouchableOpacity
+            onPress={() => setFilterMode('savings')}
+            style={[
+              styles.sortChip,
+              {
+                backgroundColor: filterMode === 'savings' ? colors.primary : colors.surface,
+                borderColor: filterMode === 'savings' ? colors.primary : colors.cardBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.sortText, { color: filterMode === 'savings' ? colors.white : colors.textSecondary }]}>
+              Max Savings
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-            <Button
-              title="View Match Breakdown"
-              onPress={() => handleSelect(m)}
-              size="sm"
-              style={{ marginTop: SPACING.sm }}
-            />
-          </Card>
+        {/* Results List */}
+        {SEARCH_RESULTS.map((item) => (
+          <JourneyCard
+            key={item.id}
+            data={item}
+            onPress={() => handleSelect(item)}
+            onCoordinatePress={() => handleSelect(item)}
+          />
         ))}
       </ScrollView>
     </View>
@@ -93,65 +174,37 @@ export const SearchResultsScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   content: {
     padding: SPACING.md,
+    paddingBottom: SPACING.xxl,
   },
   infoBanner: {
-    backgroundColor: COLORS.surfaceLight,
     padding: SPACING.sm,
-    borderRadius: 8,
-    marginBottom: SPACING.md,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: COLORS.cardBorder,
+    marginBottom: SPACING.sm,
   },
   infoText: {
     ...FONTS.caption,
-    color: COLORS.textSecondary,
+    fontSize: 11,
     lineHeight: 16,
   },
-  headerRow: {
+  sortRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: SPACING.md,
+  },
+  sortChip: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
     alignItems: 'center',
-    marginBottom: SPACING.xs,
   },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  name: {
-    ...FONTS.semiBold,
-    fontSize: 15,
-  },
-  check: {
-    color: COLORS.success,
+  sortText: {
+    ...FONTS.caption,
+    fontSize: 11,
     fontWeight: '700',
-  },
-  rating: {
-    ...FONTS.caption,
-    color: COLORS.textSecondary,
-  },
-  factorsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.surfaceLight,
-    padding: SPACING.sm,
-    borderRadius: 8,
-    marginTop: SPACING.xs,
-  },
-  factorItem: {
-    alignItems: 'center',
-  },
-  factorLabel: {
-    ...FONTS.caption,
-    color: COLORS.textMuted,
-    fontSize: 10,
-  },
-  factorVal: {
-    ...FONTS.bold,
-    fontSize: 12,
-    marginTop: 2,
   },
 });

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
-import { COLORS, FONTS, SPACING, RADIUS } from '../theme';
+import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
@@ -8,6 +8,7 @@ import { Badge } from '../components/Badge';
 import { useRideStore } from '../store/useRideStore';
 
 export const SafetyCentreScreen = ({ navigation }: any) => {
+  const { colors, isDark } = useTheme();
   const { triggerSos } = useRideStore();
   const [contacts, setContacts] = useState([
     { id: '1', name: 'Sunil Sharma (Father)', phone: '+91 98200 99881', relation: 'Family' },
@@ -17,7 +18,7 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
   const handleSos = () => {
     Alert.alert(
       '🚨 EMERGENCY SOS ALERT',
-      'Are you sure you want to trigger SOS? This will notify your trusted contacts and share live telemetry with safety monitors.',
+      'Are you sure you want to trigger SOS? This will immediately broadcast your live GPS coordinates to your registered emergency contacts and local authorities.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -25,7 +26,7 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
           style: 'destructive',
           onPress: async () => {
             await triggerSos('EMERGENCY SOS: User reported distress on Pune corridor.');
-            Alert.alert('SOS Broadcasted', 'Location details sent to emergency contacts.');
+            Alert.alert('SOS Broadcasted', 'Location details and live telemetry sent to emergency contacts.');
           },
         },
       ]
@@ -44,24 +45,24 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title="Safety Centre"
         subtitle="24/7 Protection & Emergency SOS"
         onBack={() => navigation.goBack()}
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Emergency SOS Banner */}
-        <Card variant="danger" style={styles.sosCard}>
+        <Card variant="danger" style={[styles.sosCard, { backgroundColor: 'rgba(239, 68, 68, 0.12)', borderColor: colors.danger }]}>
           <View style={styles.sosRow}>
-            <View style={styles.sosIconBox}>
+            <View style={[styles.sosIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.25)' }]}>
               <Text style={{ fontSize: 32 }}>🚨</Text>
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.sosTitle}>Instant Emergency SOS</Text>
-              <Text style={styles.sosText}>
-                Triggers SMS and live GPS coordinates to your registered emergency contacts and local authorities.
+              <Text style={[styles.sosTitle, { color: colors.danger }]}>Instant Emergency SOS</Text>
+              <Text style={[styles.sosText, { color: colors.textSecondary }]}>
+                Triggers SMS and live GPS coordinates to your registered emergency contacts and local dispatch monitors.
               </Text>
             </View>
           </View>
@@ -76,18 +77,22 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
 
         {/* Trusted Contacts */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>TRUSTED EMERGENCY CONTACTS</Text>
-          <TouchableOpacity onPress={() => Alert.alert('Add Contact', 'Select contact from phone book')}>
-            <Text style={styles.addText}>+ Add Contact</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
+            TRUSTED EMERGENCY CONTACTS
+          </Text>
+          <TouchableOpacity onPress={() => Alert.alert('Add Contact', 'Choose contact from phonebook')}>
+            <Text style={[styles.addText, { color: colors.primaryLight }]}>+ Add Contact</Text>
           </TouchableOpacity>
         </View>
 
         {contacts.map((c) => (
-          <Card key={c.id}>
+          <Card key={c.id} style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}>
             <View style={styles.contactRow}>
               <View>
-                <Text style={styles.contactName}>{c.name}</Text>
-                <Text style={styles.contactPhone}>{c.phone} • {c.relation}</Text>
+                <Text style={[styles.contactName, { color: colors.textPrimary }]}>{c.name}</Text>
+                <Text style={[styles.contactPhone, { color: colors.textSecondary }]}>
+                  {c.phone} • {c.relation}
+                </Text>
               </View>
               <Badge label="ACTIVE SOS" variant="success" />
             </View>
@@ -95,24 +100,40 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
         ))}
 
         {/* Incident Reporting & Block */}
-        <Text style={styles.sectionTitle}>REPORT & INCIDENT MANAGEMENT</Text>
-        <Card>
+        <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
+          REPORT & INCIDENT MANAGEMENT
+        </Text>
+        <Card style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}>
           <View style={styles.actionRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.actionHeading}>Report a Safety Concern</Text>
-              <Text style={styles.actionSub}>Report reckless driving, harassment or policy violations.</Text>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={[styles.actionHeading, { color: colors.textPrimary }]}>
+                Report a Safety Concern
+              </Text>
+              <Text style={[styles.actionSub, { color: colors.textSecondary }]}>
+                Report reckless driving, harassment or policy violations to operations.
+              </Text>
             </View>
             <Button title="Report" variant="outline" size="sm" onPress={handleReport} />
           </View>
         </Card>
 
-        {/* Safety Tips for Indian Urban Mobility */}
-        <Text style={styles.sectionTitle}>COMMUTER SAFETY GUIDELINES</Text>
-        <Card style={styles.tipsCard}>
-          <Text style={styles.tipText}>• Always verify co-rider identity before boarding.</Text>
-          <Text style={styles.tipText}>• Cross-check vehicle number on Uber/Ola/Direct before trip.</Text>
-          <Text style={styles.tipText}>• Keep phone location turned ON throughout the journey.</Text>
-          <Text style={styles.tipText}>• Sit in rear seat during carpools whenever possible.</Text>
+        {/* Safety Guidelines for Urban Commuting */}
+        <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
+          COMMUTER SAFETY PROTOCOLS
+        </Text>
+        <Card style={[styles.tipsCard, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
+          <Text style={[styles.tipText, { color: colors.textSecondary }]}>
+            • Always verify co-rider identity badge before boarding.
+          </Text>
+          <Text style={[styles.tipText, { color: colors.textSecondary }]}>
+            • Cross-check vehicle number on Uber/Ola/Direct before trip begins.
+          </Text>
+          <Text style={[styles.tipText, { color: colors.textSecondary }]}>
+            • Keep phone location turned ON throughout the journey.
+          </Text>
+          <Text style={[styles.tipText, { color: colors.textSecondary }]}>
+            • Sit in rear seat during carpools whenever possible.
+          </Text>
         </Card>
       </ScrollView>
     </View>
@@ -122,14 +143,14 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   content: {
     padding: SPACING.md,
+    paddingBottom: SPACING.xxl,
   },
   sosCard: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    borderColor: COLORS.danger,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
   },
   sosRow: {
     flexDirection: 'row',
@@ -139,18 +160,16 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: 'rgba(239, 68, 68, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   sosTitle: {
     ...FONTS.bold,
     fontSize: 18,
-    color: COLORS.danger,
   },
   sosText: {
     ...FONTS.caption,
-    color: COLORS.textSecondary,
+    fontSize: 11,
     marginTop: 4,
     lineHeight: 16,
   },
@@ -163,13 +182,12 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...FONTS.caption,
-    color: COLORS.textMuted,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
     letterSpacing: 1,
   },
   addText: {
     ...FONTS.caption,
-    color: COLORS.primaryLight,
     fontWeight: '700',
   },
   contactRow: {
@@ -183,7 +201,7 @@ const styles = StyleSheet.create({
   },
   contactPhone: {
     ...FONTS.caption,
-    color: COLORS.textSecondary,
+    fontSize: 11,
     marginTop: 2,
   },
   actionRow: {
@@ -197,16 +215,18 @@ const styles = StyleSheet.create({
   },
   actionSub: {
     ...FONTS.caption,
-    color: COLORS.textSecondary,
+    fontSize: 11,
     marginTop: 2,
   },
   tipsCard: {
-    backgroundColor: COLORS.surfaceLight,
+    padding: SPACING.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
     gap: 6,
   },
   tipText: {
     ...FONTS.caption,
-    color: COLORS.textSecondary,
+    fontSize: 11,
     lineHeight: 16,
   },
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { COLORS, SPACING, FONTS } from '../theme';
+import { useTheme, SPACING, FONTS, RADIUS } from '../theme';
 
 interface HeaderProps {
   title: string;
@@ -15,17 +15,23 @@ export const Header: React.FC<HeaderProps> = ({
   onBack,
   rightAction,
 }) => {
+  const { colors } = useTheme();
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }]}>
       <View style={styles.leftRow}>
         {onBack && (
-          <TouchableOpacity onPress={onBack} style={styles.backButton}>
-            <Text style={styles.backText}>‹</Text>
+          <TouchableOpacity
+            onPress={onBack}
+            activeOpacity={0.7}
+            style={[styles.backButton, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
+          >
+            <Text style={[styles.backText, { color: colors.textPrimary }]}>‹</Text>
           </TouchableOpacity>
         )}
         <View>
-          <Text style={styles.title}>{title}</Text>
-          {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+          <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+          {subtitle && <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>}
         </View>
       </View>
       {rightAction && <View style={styles.rightAction}>{rightAction}</View>}
@@ -36,14 +42,12 @@ export const Header: React.FC<HeaderProps> = ({
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.md,
+    paddingTop: SPACING.lg,
     paddingBottom: SPACING.sm,
-    backgroundColor: COLORS.background,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.cardBorder,
   },
   leftRow: {
     flexDirection: 'row',
@@ -53,13 +57,12 @@ const styles = StyleSheet.create({
     marginRight: SPACING.sm,
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.surfaceLight,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   backText: {
-    color: COLORS.textPrimary,
     fontSize: 26,
     lineHeight: 28,
   },
@@ -70,6 +73,7 @@ const styles = StyleSheet.create({
   subtitle: {
     ...FONTS.caption,
     marginTop: 2,
+    fontSize: 11,
   },
   rightAction: {
     flexDirection: 'row',

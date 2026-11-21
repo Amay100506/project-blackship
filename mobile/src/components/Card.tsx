@@ -1,12 +1,12 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle, TouchableOpacity } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import { useTheme, RADIUS, SPACING, SHADOWS } from '../theme';
 
 interface CardProps {
   children: React.ReactNode;
   style?: ViewStyle;
   onPress?: () => void;
-  variant?: 'default' | 'highlight' | 'danger';
+  variant?: 'default' | 'highlight' | 'danger' | 'elevated' | 'glass';
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -15,26 +15,43 @@ export const Card: React.FC<CardProps> = ({
   onPress,
   variant = 'default',
 }) => {
+  const { colors, isDark } = useTheme();
+
   const getBorderColor = () => {
     switch (variant) {
       case 'highlight':
-        return COLORS.primary;
+        return colors.primary;
       case 'danger':
-        return COLORS.danger;
+        return colors.danger;
       default:
-        return COLORS.cardBorder;
+        return colors.cardBorder;
+    }
+  };
+
+  const getBackgroundColor = () => {
+    switch (variant) {
+      case 'elevated':
+        return colors.surfaceElevated;
+      case 'glass':
+        return isDark ? 'rgba(15, 23, 42, 0.75)' : 'rgba(255, 255, 255, 0.85)';
+      default:
+        return colors.surface;
     }
   };
 
   const containerStyle = [
     styles.card,
-    { borderColor: getBorderColor() },
+    {
+      backgroundColor: getBackgroundColor(),
+      borderColor: getBorderColor(),
+    },
+    SHADOWS.sm,
     style,
   ];
 
   if (onPress) {
     return (
-      <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={containerStyle}>
+      <TouchableOpacity activeOpacity={0.82} onPress={onPress} style={containerStyle}>
         {children}
       </TouchableOpacity>
     );
@@ -45,15 +62,9 @@ export const Card: React.FC<CardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     padding: SPACING.md,
     marginBottom: SPACING.md,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
   },
 });
