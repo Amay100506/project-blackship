@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Alert,
   TouchableOpacity,
   Share,
+  Linking,
   Platform,
 } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
@@ -14,208 +15,293 @@ import { Header } from '../components/Header';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
-import { InteractiveMap } from '../components/InteractiveMap';
+import { LiveInteractiveMap } from '../components/LiveInteractiveMap';
 import { useRideStore } from '../store/useRideStore';
+import { generateRoutePoints } from '../services/indiaLocationService';
 
 export const ActiveJourneyScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
-  const { triggerSos } = useRideStore();
-  const [etaMinutes, setEtaMinutes] = useState(14);
-  const [distanceKm, setDistanceKm] = useState(5.8);
-  const [tripPhase, setTripPhase] = useState<'on_the_way' | 'arriving' | 'completed'>('on_the_way');
+  const {
+    selectedCity,
+    pickupLocation,
+    dropoffLocation,
+    activeDriver,
+    rideOtp,
+    selectedVehicleTier,
+    tripDistanceKm,
+    tripEtaMinutes,
+    triggerSos,
+    completeTrip,
+  } = useRideStore();
+
+  const [etaRemaining, setEtaRemaining] = useState(tripEtaMinutes || 12);
+  const [distRemaining, setDistRemaining] = useState(tripDistanceKm || 6.5);
+  const [tripPhase, setTripPhase] = useState<'approaching' | 'riding' | 'arrived'>('approaching');
+
+  // Dynamic route calculation for map
+  const routePoints = useMemo(() => {
+    if (!dropoffLocation) return [];
+    return generateRoutePoints(
+      { latitude: pickupLocation.latitude, longitude: pickupLocation.longitude },
+      { latitude: dropoffLocation.latitude, longitude: dropoffLocation.longitude }
+    );
+  }, [pickupLocation, dropoffLocation]);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setEtaMinutes((prev) => Math.max(1, prev - 1));
-      setDistanceKm((prev) => Math.max(0.2, Number((prev - 0.4).toFixed(1))));
-    }, 8000);
+      setEtaRemaining((prev) => {
+        if (prev <= 1) {
+          setTripPhase('arrived');
+          return 0;
+        }
+        if (prev <= 8 && tripPhase === 'approaching') {
+          setTripPhase('riding');
+        }
+        return prev - 1;
+      });
+      setDistRemaining((prev) => Math.max(0.1, Number((prev - 0.5).toFixed(1))));
+    }, 6000);
     return () => clearInterval(timer);
-  }, []);
+  }, [tripPhase]);
 
   const handleShareTrip = async () => {
     try {
       await Share.share({
-        message:
-          '🚗 Track my live Black Ship shared ride in Pune: https://blackship.mobility/track/live-demo-token-999 • Co-riding with verified commuter Ananya D.',
-        title: 'Track My Live Black Ship Ride',
+        message: `🚗 Track my live Black Ship ride in ${selectedCity.name}: https://blackship.in/live/track/${activeDriver?.plateNumber.replace(/\s+/g, '')} • Vehicle: ${activeDriver?.vehicleModel} (${activeDriver?.plateNumber})`,
+        title: `Live Ride Tracking - ${selectedCity.name}`,
       });
     } catch {
-      Alert.alert('Live Link Ready', 'Live web tracking link generated and copied to clipboard.');
+      Alert.alert('Share Link Ready', 'Live web tracking link generated and copied.');
     }
+  };
+
+  const handleCallDriver = () => {
+    const phone = activeDriver?.phone || '+919822011223';
+    Linking.openURL(`tel:${phone}`).catch(() => {
+      Alert.alert('Calling Driver', `Connecting privacy-masked call to ${activeDriver?.name} (${phone})`);
+    });
   };
 
   const handleSos = () => {
     Alert.alert(
-      '🚨 Trigger Emergency SOS?',
-      'This broadcasts your live GPS position to Pune Police (112 / 1091 Women Helpline) and your emergency contacts.',
+      '🚨 Pan-India Emergency SOS',
+      `Broadcast your live GPS position in ${selectedCity.name} to National Emergency (112), Women Helpline (1091), and emergency contacts?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'ACTIVATE EMERGENCY SOS',
+          text: 'CONFIRM EMERGENCY SOS',
           style: 'destructive',
           onPress: async () => {
-            await triggerSos('EMERGENCY SOS: Passenger requested emergency assistance on Wakad corridor');
-            Alert.alert('Emergency Broadcasted', 'Police control room & emergency contacts notified with your live GPS location.');
+            await triggerSos(`EMERGENCY SOS: Passenger alert from ${pickupLocation.name}, ${selectedCity.name}`);
+            Linking.openURL('tel:112').catch(() => {});
+            Alert.alert(
+              'Emergency Broadcasted',
+              'Police Control Room (112) & Emergency Contacts alerted with your live GPS location.'
+            );
           },
         },
       ]
     );
   };
 
-  const handleCompleteTrip = () => {
-    navigation.navigate('FareSummary');
+  const handleEndTrip = () => {
+    completeTrip();
+    navigation.navigate('FareSummary', { journeyId: 'j_active' });
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* ── Top Header ──────────────────────────────────────────────────────── */}
-      <View style={[styles.topHeader, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }, SHADOWS.sm]}>
-        <TouchableOpacity onPress={() => navigation.navigate('Ride')}>
-          <Text style={[styles.backIcon, { color: colors.textPrimary }]}>‹</Text>
-        </TouchableOpacity>
-        <View style={{ alignItems: 'center' }}>
-          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Live Shared Commute</Text>
-          <Text style={[styles.headerSubtitle, { color: colors.success }]}>● GPS Live • Wakad Corridor</Text>
-        </View>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={handleSos}
-          style={[styles.sosPill, { backgroundColor: colors.danger }]}
-        >
-          <Text style={styles.sosText}>SOS</Text>
-        </TouchableOpacity>
-      </View>
+      <Header
+        title="Live Ride Activity"
+        subtitle={`${selectedCity.name} Corridor`}
+        rightAction={
+          <TouchableOpacity style={styles.sosPill} onPress={handleSos}>
+            <Text style={styles.sosPillText}>🚨 112 SOS</Text>
+          </TouchableOpacity>
+        }
+      />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* ── Uber In-Trip Live Map ───────────────────────────────────────────── */}
-        <View style={styles.mapBox}>
-          <InteractiveMap
-            height={260}
-            selectedRoute={{
-              pickup: 'Wakad Datta Mandir',
-              destination: 'Hinjewadi Phase 1 (Wipro Circle)',
-              distanceKm: distanceKm,
-              durationMin: etaMinutes,
+      <ScrollView
+        style={styles.scrollContent}
+        contentContainerStyle={styles.scrollContentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* 1. REAL INTERACTIVE LEAFLET / OSM LIVE MAP */}
+        <View style={styles.mapContainer}>
+          <LiveInteractiveMap
+            pickup={{
+              latitude: pickupLocation.latitude,
+              longitude: pickupLocation.longitude,
+              label: pickupLocation.name,
             }}
+            dropoff={
+              dropoffLocation
+                ? {
+                    latitude: dropoffLocation.latitude,
+                    longitude: dropoffLocation.longitude,
+                    label: dropoffLocation.name,
+                  }
+                : undefined
+            }
+            driverLocation={
+              activeDriver
+                ? {
+                    latitude: activeDriver.currentLat,
+                    longitude: activeDriver.currentLng,
+                    label: activeDriver.name,
+                  }
+                : undefined
+            }
+            routePoints={routePoints}
+            isTracking={true}
+            vehicleType={
+              selectedVehicleTier === 'shared_auto'
+                ? 'auto'
+                : selectedVehicleTier === 'moto'
+                ? 'moto'
+                : selectedVehicleTier === 'carpool'
+                ? 'carpool'
+                : 'cab'
+            }
+            height={280}
+            showNearbyDrivers={false}
           />
-          {/* Live Status Overlay Banner */}
-          <View style={[styles.etaBanner, { backgroundColor: colors.surface, borderColor: colors.cardBorder }, SHADOWS.md]}>
+
+          {/* Floating ETA & Distance Banner */}
+          <View style={styles.floatingEtaBanner}>
             <View>
-              <Text style={[styles.etaTime, { color: colors.textPrimary }]}>{etaMinutes} mins</Text>
-              <Text style={[styles.etaSub, { color: colors.textSecondary }]}>
-                {distanceKm} km away • On schedule
+              <Text style={styles.etaTitle}>
+                {tripPhase === 'arrived'
+                  ? '🎯 Arrived at Destination'
+                  : tripPhase === 'riding'
+                  ? '🚗 En Route to Destination'
+                  : '📍 Driver Approaching Pickup'}
+              </Text>
+              <Text style={styles.etaSubtitle}>
+                {tripPhase === 'arrived'
+                  ? 'Please collect your belongings'
+                  : `${distRemaining} km remaining • Traffic normal`}
               </Text>
             </View>
-            <Badge label="IN TRANSIT" variant="success" />
+            <View style={styles.etaTimeBox}>
+              <Text style={styles.etaTime}>{etaRemaining}</Text>
+              <Text style={styles.etaUnit}>MINS</Text>
+            </View>
           </View>
         </View>
 
-        <View style={styles.detailsContent}>
-          {/* ── Driver / Co-Rider Uber Profile Card ────────────────────────────── */}
-          <Card style={[styles.driverCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }, SHADOWS.sm]}>
-            <View style={styles.driverRow}>
-              <View style={[styles.driverAvatar, { backgroundColor: '#0EA5E9' }]}>
-                <Text style={styles.driverAvatarText}>A</Text>
-              </View>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <View style={styles.driverNameRow}>
-                  <Text style={[styles.driverName, { color: colors.textPrimary }]}>Ananya Deshmukh</Text>
-                  <Text style={[styles.verifiedBadge, { color: colors.success }]}>✓ Verified</Text>
+        {/* 2. RIDE START OTP CARD (UBER / OLA STANDARD) */}
+        <View style={[styles.otpCard, { backgroundColor: isDark ? '#1E293B' : '#EFF6FF', borderColor: colors.primary }]}>
+          <View style={styles.otpLeft}>
+            <Text style={[styles.otpLabel, { color: colors.textSecondary }]}>START PIN / OTP</Text>
+            <Text style={[styles.otpValue, { color: colors.primary }]}>{rideOtp || '4821'}</Text>
+          </View>
+          <View style={styles.otpRight}>
+            <Text style={[styles.otpHelper, { color: colors.text }]}>
+              Share this 4-digit PIN with your driver to begin your journey.
+            </Text>
+          </View>
+        </View>
+
+        {/* 3. DRIVER & VEHICLE PROFILE CARD */}
+        <Card style={[styles.driverCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.driverHeader}>
+            <View style={styles.driverAvatarWrap}>
+              <Text style={styles.driverAvatar}>{activeDriver?.avatar || '👨‍✈️'}</Text>
+            </View>
+            <View style={styles.driverDetails}>
+              <View style={styles.driverNameRow}>
+                <Text style={[styles.driverName, { color: colors.text }]}>
+                  {activeDriver?.name || 'Suresh Patil'}
+                </Text>
+                <View style={styles.ratingBadge}>
+                  <Text style={styles.starIcon}>★</Text>
+                  <Text style={styles.ratingScore}>{activeDriver?.rating.toFixed(2) || '4.94'}</Text>
                 </View>
-                <Text style={[styles.driverCar, { color: colors.textSecondary }]}>
-                  White WagonR • MH 14 GH 7821
-                </Text>
-                <Text style={[styles.driverOrg, { color: colors.textMuted }]}>
-                  ★ 4.95 • Senior Engineer at Infosys
-                </Text>
               </View>
-              <View style={styles.carGraphicBox}>
-                <Text style={{ fontSize: 32 }}>🚕</Text>
-              </View>
+              <Text style={[styles.vehicleModel, { color: colors.textSecondary }]}>
+                {activeDriver?.vehicleModel || 'White Maruti WagonR VXi'}
+              </Text>
+              <Text style={[styles.plateNumber, { color: colors.text }]}>
+                {activeDriver?.plateNumber || 'MH 14 GH 7821'}
+              </Text>
             </View>
+            <Badge label="Verified" variant="success" size="sm" />
+          </View>
 
-            {/* 4 Action Buttons: Call, Chat, Share, SOS */}
-            <View style={styles.actionButtonsRow}>
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
-                onPress={() => Alert.alert('Calling Co-Rider', 'Connecting via BlackShip privacy masked call (+91 20 6712 XXXX)...')}
-              >
-                <Text style={styles.actionBtnIcon}>📞</Text>
-                <Text style={[styles.actionBtnText, { color: colors.textPrimary }]}>Call</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
-                onPress={() => navigation.navigate('Chat')}
-              >
-                <Text style={styles.actionBtnIcon}>💬</Text>
-                <Text style={[styles.actionBtnText, { color: colors.textPrimary }]}>Chat</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
-                onPress={handleShareTrip}
-              >
-                <Text style={styles.actionBtnIcon}>🔗</Text>
-                <Text style={[styles.actionBtnText, { color: colors.textPrimary }]}>Share Trip</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: 'rgba(239, 68, 68, 0.12)', borderColor: colors.danger }]}
-                onPress={handleSos}
-              >
-                <Text style={styles.actionBtnIcon}>🚨</Text>
-                <Text style={[styles.actionBtnText, { color: colors.danger }]}>SOS</Text>
-              </TouchableOpacity>
-            </View>
-          </Card>
-
-          {/* ── Trip Route Progression ────────────────────────────────────────── */}
-          <Card style={[styles.routeCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
-            <View style={styles.routeItem}>
-              <View style={[styles.dotCircle, { backgroundColor: colors.success }]} />
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={[styles.routeLabel, { color: colors.textMuted }]}>PICKED UP</Text>
-                <Text style={[styles.routeAddress, { color: colors.textPrimary }]}>
-                  Wakad Datta Mandir (08:45 AM)
-                </Text>
+          {/* 4. FOUR-GRID ACTION BAR (CALL, CHAT, SHARE, SOS) */}
+          <View style={[styles.actionGrid, { borderTopColor: colors.border }]}>
+            <TouchableOpacity style={styles.actionBtn} onPress={handleCallDriver} activeOpacity={0.7}>
+              <View style={[styles.actionIconCircle, { backgroundColor: '#10B981' }]}>
+                <Text style={styles.actionBtnEmoji}>📞</Text>
               </View>
-            </View>
+              <Text style={[styles.actionBtnLabel, { color: colors.text }]}>Call</Text>
+            </TouchableOpacity>
 
-            <View style={[styles.routeLine, { backgroundColor: colors.cardBorder }]} />
-
-            <View style={styles.routeItem}>
-              <View style={[styles.squareBox, { backgroundColor: colors.primary }]} />
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={[styles.routeLabel, { color: colors.textMuted }]}>DESTINATION</Text>
-                <Text style={[styles.routeAddress, { color: colors.textPrimary }]}>
-                  Hinjewadi Phase 1 • Wipro Circle
-                </Text>
+            <TouchableOpacity
+              style={styles.actionBtn}
+              onPress={() => navigation.navigate('Chat', { groupId: 'demo_group' })}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.actionIconCircle, { backgroundColor: '#3B82F6' }]}>
+                <Text style={styles.actionBtnEmoji}>💬</Text>
               </View>
-            </View>
-          </Card>
+              <Text style={[styles.actionBtnLabel, { color: colors.text }]}>Chat</Text>
+            </TouchableOpacity>
 
-          {/* ── Fare & Cost Split Summary ──────────────────────────────────────── */}
-          <Card style={[styles.fareCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
-            <View style={styles.fareRow}>
-              <View>
-                <Text style={[styles.fareHeading, { color: colors.textSecondary }]}>Your Fare Share</Text>
-                <Text style={[styles.fareAmount, { color: colors.textPrimary }]}>₹120</Text>
+            <TouchableOpacity style={styles.actionBtn} onPress={handleShareTrip} activeOpacity={0.7}>
+              <View style={[styles.actionIconCircle, { backgroundColor: '#8B5CF6' }]}>
+                <Text style={styles.actionBtnEmoji}>🔗</Text>
               </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Badge label="50% SAVED" variant="success" />
-                <Text style={[styles.fareSub, { color: colors.textMuted }]}>Solo cab was ₹240</Text>
-              </View>
-            </View>
-          </Card>
+              <Text style={[styles.actionBtnLabel, { color: colors.text }]}>Share</Text>
+            </TouchableOpacity>
 
-          {/* ── Complete Trip CTA ─────────────────────────────────────────────── */}
+            <TouchableOpacity style={styles.actionBtn} onPress={handleSos} activeOpacity={0.7}>
+              <View style={[styles.actionIconCircle, { backgroundColor: '#EF4444' }]}>
+                <Text style={styles.actionBtnEmoji}>🚨</Text>
+              </View>
+              <Text style={[styles.actionBtnLabel, { color: '#EF4444' }]}>SOS</Text>
+            </TouchableOpacity>
+          </View>
+        </Card>
+
+        {/* 5. ROUTE CHECKPOINTS */}
+        <Card style={[styles.routeCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.routeCardTitle, { color: colors.textSecondary }]}>ROUTE STOPS</Text>
+
+          <View style={styles.timelineRow}>
+            <View style={styles.timelineIndicators}>
+              <View style={styles.pickupDot} />
+              <View style={[styles.timelineLine, { backgroundColor: colors.border }]} />
+            </View>
+            <View style={styles.timelineTextWrap}>
+              <Text style={[styles.checkpointLabel, { color: colors.textSecondary }]}>PICKUP LOCATION</Text>
+              <Text style={[styles.checkpointAddress, { color: colors.text }]}>
+                {pickupLocation.name}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.timelineRow}>
+            <View style={styles.timelineIndicators}>
+              <View style={styles.dropSquare} />
+            </View>
+            <View style={styles.timelineTextWrap}>
+              <Text style={[styles.checkpointLabel, { color: colors.textSecondary }]}>DESTINATION</Text>
+              <Text style={[styles.checkpointAddress, { color: colors.text }]}>
+                {dropoffLocation ? dropoffLocation.name : 'Destination Point'}
+              </Text>
+            </View>
+          </View>
+        </Card>
+
+        {/* 6. FARE SUMMARY & COMPLETE TRIP */}
+        <View style={styles.footerSection}>
           <Button
             title="Arrived at Destination • End Trip & Pay"
-            onPress={handleCompleteTrip}
-            variant="success"
+            onPress={handleEndTrip}
+            variant="primary"
             size="lg"
-            style={styles.completeBtn}
           />
         </View>
       </ScrollView>
@@ -227,195 +313,248 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  topHeader: {
-    paddingTop: Platform.OS === 'ios' ? 48 : 36,
-    paddingBottom: 14,
-    paddingHorizontal: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-  },
-  backIcon: {
-    fontSize: 28,
-    fontWeight: '300',
-    width: 32,
-  },
-  headerTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  headerSubtitle: {
-    fontSize: 11,
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  sosPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: RADIUS.full,
-  },
-  sosText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-  },
   scrollContent: {
+    flex: 1,
+  },
+  scrollContentContainer: {
     paddingBottom: 40,
   },
-  mapBox: {
-    position: 'relative',
+  sosPill: {
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
   },
-  etaBanner: {
+  sosPillText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  mapContainer: {
+    position: 'relative',
+    marginHorizontal: SPACING.md,
+    marginTop: SPACING.sm,
+  },
+  floatingEtaBanner: {
     position: 'absolute',
     bottom: 12,
-    left: 16,
-    right: 16,
+    left: 12,
+    right: 12,
+    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: RADIUS.lg,
+    alignItems: 'center',
     borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  etaTitle: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  etaSubtitle: {
+    color: '#94A3B8',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  etaTimeBox: {
+    backgroundColor: '#00E5FF',
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    alignItems: 'center',
   },
   etaTime: {
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  etaSub: {
-    fontSize: 12,
-    marginTop: 1,
-  },
-  detailsContent: {
-    paddingHorizontal: 16,
-    marginTop: 14,
-    gap: 12,
-  },
-  driverCard: {
-    padding: 16,
-    borderRadius: RADIUS.lg,
-  },
-  driverRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  driverAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  driverAvatarText: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  driverNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  driverName: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  verifiedBadge: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  driverCar: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  driverOrg: {
-    fontSize: 11,
-    marginTop: 2,
-  },
-  carGraphicBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionButtonsRow: {
-    flexDirection: 'row',
-    marginTop: 16,
-    gap: 10,
-  },
-  actionBtn: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    gap: 4,
-  },
-  actionBtnIcon: {
+    color: '#000000',
     fontSize: 18,
+    fontWeight: '900',
+    lineHeight: 20,
   },
-  actionBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
+  etaUnit: {
+    color: '#000000',
+    fontSize: 9,
+    fontWeight: '800',
   },
-  routeCard: {
-    padding: 16,
-    borderRadius: RADIUS.lg,
-  },
-  routeItem: {
+  otpCard: {
+    marginHorizontal: SPACING.md,
+    marginTop: SPACING.sm,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
     flexDirection: 'row',
     alignItems: 'center',
   },
-  dotCircle: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+  otpLeft: {
+    borderRightWidth: 1,
+    borderRightColor: 'rgba(148, 163, 184, 0.3)',
+    paddingRight: 16,
+    marginRight: 16,
+    alignItems: 'center',
   },
-  squareBox: {
-    width: 12,
-    height: 12,
-    borderRadius: 3,
-  },
-  routeLine: {
-    width: 2,
-    height: 20,
-    marginLeft: 5,
-    marginVertical: 4,
-  },
-  routeLabel: {
+  otpLabel: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
-  routeAddress: {
+  otpValue: {
+    fontSize: 26,
+    fontWeight: '900',
+    letterSpacing: 2,
+    marginTop: 2,
+  },
+  otpRight: {
+    flex: 1,
+  },
+  otpHelper: {
     fontSize: 13,
-    fontWeight: '600',
-    marginTop: 1,
+    lineHeight: 18,
+    fontWeight: '500',
   },
-  fareCard: {
-    padding: 16,
+  driverCard: {
+    marginHorizontal: SPACING.md,
+    marginTop: SPACING.sm,
+    padding: SPACING.md,
     borderRadius: RADIUS.lg,
+    borderWidth: 1,
   },
-  fareRow: {
+  driverHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  fareHeading: {
-    fontSize: 12,
-    fontWeight: '600',
+  driverAvatarWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#334155',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
   },
-  fareAmount: {
-    fontSize: 24,
+  driverAvatar: {
+    fontSize: 28,
+  },
+  driverDetails: {
+    flex: 1,
+  },
+  driverNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  driverName: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginRight: 6,
+  },
+  ratingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(234, 179, 8, 0.15)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.sm,
+  },
+  starIcon: {
+    fontSize: 11,
+    color: '#EAB308',
+    marginRight: 3,
+  },
+  ratingScore: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#EAB308',
+  },
+  vehicleModel: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  plateNumber: {
+    fontSize: 14,
     fontWeight: '800',
     marginTop: 2,
   },
-  fareSub: {
-    fontSize: 11,
-    marginTop: 2,
+  actionGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
   },
-  completeBtn: {
-    borderRadius: RADIUS.lg,
-    marginTop: 6,
+  actionBtn: {
+    alignItems: 'center',
+  },
+  actionIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  actionBtnEmoji: {
+    fontSize: 20,
+    color: '#FFFFFF',
+  },
+  actionBtnLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  routeCard: {
+    marginHorizontal: SPACING.md,
+    marginTop: SPACING.sm,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  routeCardTitle: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    marginBottom: 10,
+  },
+  timelineRow: {
+    flexDirection: 'row',
+    minHeight: 46,
+  },
+  timelineIndicators: {
+    width: 24,
+    alignItems: 'center',
+  },
+  pickupDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#10B981',
+    marginTop: 4,
+  },
+  timelineLine: {
+    width: 2,
+    flex: 1,
+    marginVertical: 4,
+  },
+  dropSquare: {
+    width: 12,
+    height: 12,
+    backgroundColor: '#EF4444',
+    marginTop: 4,
+  },
+  timelineTextWrap: {
+    flex: 1,
+    paddingLeft: 8,
+  },
+  checkpointLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  checkpointAddress: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  footerSection: {
+    paddingHorizontal: SPACING.md,
+    marginTop: SPACING.md,
   },
 });

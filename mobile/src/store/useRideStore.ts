@@ -11,6 +11,27 @@ import {
   Community,
 } from '../types';
 import { api } from '../services/api';
+import {
+  CityOption,
+  SUPPORTED_INDIAN_CITIES,
+  PAN_INDIA_LOCATIONS,
+  LocationItem,
+  calculateDistanceKm,
+  calculateEtaMinutes,
+} from '../services/indiaLocationService';
+
+export interface ActiveDriverInfo {
+  name: string;
+  avatar: string;
+  rating: number;
+  vehicleModel: string;
+  plateNumber: string;
+  companyAffiliation: string;
+  phone: string;
+  startOtp: string;
+  currentLat: number;
+  currentLng: number;
+}
 
 interface RideState {
   currentUser: User | null;
@@ -27,7 +48,27 @@ interface RideState {
   isLoading: boolean;
   error: string | null;
 
+  // Pan-India Location State
+  selectedCity: CityOption;
+  pickupLocation: LocationItem;
+  dropoffLocation: LocationItem | null;
+  selectedVehicleTier: string;
+  activeDriver: ActiveDriverInfo | null;
+  rideStatus: 'idle' | 'searching' | 'driver_assigned' | 'in_progress' | 'completed';
+  tripDistanceKm: number;
+  tripEtaMinutes: number;
+  rideOtp: string;
+
   // Actions
+  setSelectedCity: (city: CityOption) => void;
+  setPickupLocation: (loc: LocationItem) => void;
+  setDropoffLocation: (loc: LocationItem | null) => void;
+  setSelectedVehicleTier: (tier: string) => void;
+  confirmBooking: (tierId: string, fare: number) => void;
+  startTrip: () => void;
+  completeTrip: () => void;
+  resetRideBooking: () => void;
+
   loginDemoUser: (name?: string) => Promise<void>;
   fetchProfile: () => Promise<void>;
   createJourney: (data: any) => Promise<Journey>;
@@ -44,60 +85,19 @@ interface RideState {
 
 export const useRideStore = create<RideState>((set, get) => ({
   currentUser: {
-    id: 'pune_demo_user_1',
+    id: 'in_user_1',
     phone: '+919820011001',
     name: 'Rahul Sharma',
     email: 'rahul.sharma@tcs.com',
     gender: 'male',
-    avg_rating: 4.9,
-    total_rides: 42,
+    avg_rating: 4.95,
+    total_rides: 48,
     is_verified: true,
     preferred_vehicle: 'cab',
   },
   activeJourney: null,
-  myJourneys: [
-    {
-      id: 'seeded_j1',
-      user_id: 'pune_demo_user_1',
-      pickup_address: 'Wakad Chowk, Pune',
-      pickup_lat: 18.5987,
-      pickup_lng: 73.7634,
-      destination_address: 'Hinjewadi Phase 1 (Wipro Circle)',
-      destination_lat: 18.5913,
-      destination_lng: 73.7389,
-      vehicle_category: 'cab',
-      seats_available: 2,
-      departure_time: new Date(Date.now() + 15 * 60000).toISOString(),
-      flexible_minutes: 15,
-      status: 'pending',
-      solo_fare_estimate_inr: 240,
-      created_at: new Date().toISOString(),
-    },
-  ],
-  discoveredMatches: [
-    {
-      id: 'match_pune_101',
-      journey_a_id: 'seeded_j1',
-      journey_b_id: 'seeded_j2',
-      score_pickup: 88,
-      score_destination: 92,
-      score_route: 85,
-      score_time: 90,
-      score_savings: 78,
-      match_score: 86,
-      pickup_distance_km: 0.4,
-      destination_distance_km: 0.3,
-      shared_distance_km: 7.2,
-      time_gap_minutes: 5,
-      estimated_detour_minutes: 3.5,
-      shared_fare_per_person_inr: 120,
-      status: 'suggested',
-      counterpart_name: 'Ananya Deshmukh',
-      counterpart_rating: 4.95,
-      counterpart_verified: true,
-      created_at: new Date().toISOString(),
-    },
-  ],
+  myJourneys: [],
+  discoveredMatches: [],
   selectedMatch: null,
   activeGroup: null,
   groupMembers: [],
@@ -105,61 +105,165 @@ export const useRideStore = create<RideState>((set, get) => ({
     {
       id: 'msg_1',
       group_id: 'demo_group',
-      sender_id: 'pune_user_2',
+      sender_id: 'in_user_2',
       sender_name: 'Ananya Deshmukh',
       message_type: 'text',
-      content: 'Hey! I am leaving from Wakad Datta Mandir in 10 mins. Does the cab stop near Phase 1 gate?',
-      sent_at: new Date(Date.now() - 5 * 60000).toISOString(),
+      content: 'Hey! I am at the pickup point. Driver is arriving in 2 mins.',
+      sent_at: new Date(Date.now() - 4 * 60000).toISOString(),
     },
     {
       id: 'msg_2',
       group_id: 'demo_group',
-      sender_id: 'pune_demo_user_1',
+      sender_id: 'in_user_1',
       sender_name: 'Rahul Sharma',
       message_type: 'text',
-      content: 'Yes exactly at Wipro Circle gate 2! Let’s split the Prime cab.',
+      content: 'Great! I am right next to the entrance gate. Let’s share the ride.',
       sent_at: new Date(Date.now() - 2 * 60000).toISOString(),
     },
   ],
   fareSummary: {
     group_id: 'demo_group',
-    total_distance_km: 7.5,
-    solo_fare_inr: 260,
-    shared_fare_per_person_inr: 130,
+    total_distance_km: 8.4,
+    solo_fare_inr: 280,
+    shared_fare_per_person_inr: 135,
     num_members: 2,
-    savings_per_person_inr: 130,
-    savings_pct: 50.0,
+    savings_per_person_inr: 145,
+    savings_pct: 51.7,
   },
   savingsData: {
-    user_id: 'pune_demo_user_1',
-    total_rides: 42,
-    total_savings_inr: 4620,
-    avg_savings_per_ride_inr: 110,
-    total_distance_shared_km: 320.5,
-    co2_saved_kg: 51.2,
+    user_id: 'in_user_1',
+    total_rides: 48,
+    total_savings_inr: 5840,
+    avg_savings_per_ride_inr: 122,
+    total_distance_shared_km: 412.0,
+    co2_saved_kg: 68.4,
   },
   communities: [
     {
       id: 'c1',
-      name: 'Rajiv Gandhi Infotech Park - Hinjewadi',
-      description: 'Verified tech corridor community for IT employees across Phase 1, 2, and 3.',
+      name: 'All-India Tech Corridors',
+      description: 'Verified corporate tech commute network across Bangalore, Pune, Hyderabad, Gurgaon & Noida.',
       community_type: 'corporate',
       is_public: true,
-      member_count: 1420,
-      created_at: new Date().toISOString(),
-    },
-    {
-      id: 'c2',
-      name: 'EON Free Zone - Kharadi',
-      description: 'East Pune corporate commute network connecting Viman Nagar, Kharadi & Magarpatta.',
-      community_type: 'corporate',
-      is_public: true,
-      member_count: 890,
+      member_count: 8940,
       created_at: new Date().toISOString(),
     },
   ],
   isLoading: false,
   error: null,
+
+  // Pan-India initial state
+  selectedCity: SUPPORTED_INDIAN_CITIES[0], // Pune default
+  pickupLocation: PAN_INDIA_LOCATIONS[0], // Wakad Bridge
+  dropoffLocation: PAN_INDIA_LOCATIONS[1], // Infosys Phase 2
+  selectedVehicleTier: 'cab',
+  activeDriver: {
+    name: 'Suresh Patil',
+    avatar: '👨‍✈️',
+    rating: 4.94,
+    vehicleModel: 'White Maruti WagonR VXi',
+    plateNumber: 'MH 14 GH 7821',
+    companyAffiliation: 'Infosys Verified Commuter',
+    phone: '+91 98230 44123',
+    startOtp: '4821',
+    currentLat: 18.595,
+    currentLng: 73.755,
+  },
+  rideStatus: 'idle',
+  tripDistanceKm: 7.8,
+  tripEtaMinutes: 16,
+  rideOtp: '4821',
+
+  setSelectedCity: (city: CityOption) => {
+    // Find default pickup and dropoff in that city
+    const cityPlaces = PAN_INDIA_LOCATIONS.filter(
+      (p) => p.city.toLowerCase() === city.name.toLowerCase()
+    );
+    const pickup = cityPlaces[0] || {
+      id: city.id + '-center',
+      name: city.name + ' City Center',
+      address: city.tagline,
+      city: city.name,
+      state: city.state,
+      category: 'popular',
+      latitude: city.center.latitude,
+      longitude: city.center.longitude,
+    };
+    const dropoff = cityPlaces[1] || null;
+    const dist = dropoff ? calculateDistanceKm(pickup.latitude, pickup.longitude, dropoff.latitude, dropoff.longitude) : 6.0;
+    const eta = calculateEtaMinutes(dist);
+
+    set({
+      selectedCity: city,
+      pickupLocation: pickup,
+      dropoffLocation: dropoff,
+      tripDistanceKm: dist,
+      tripEtaMinutes: eta,
+    });
+  },
+
+  setPickupLocation: (loc: LocationItem) => {
+    const drop = get().dropoffLocation;
+    const dist = drop ? calculateDistanceKm(loc.latitude, loc.longitude, drop.latitude, drop.longitude) : 6.0;
+    const eta = calculateEtaMinutes(dist);
+    set({
+      pickupLocation: loc,
+      tripDistanceKm: dist,
+      tripEtaMinutes: eta,
+    });
+  },
+
+  setDropoffLocation: (loc: LocationItem | null) => {
+    const pickup = get().pickupLocation;
+    const dist = loc ? calculateDistanceKm(pickup.latitude, pickup.longitude, loc.latitude, loc.longitude) : 6.0;
+    const eta = calculateEtaMinutes(dist);
+    set({
+      dropoffLocation: loc,
+      tripDistanceKm: dist,
+      tripEtaMinutes: eta,
+    });
+  },
+
+  setSelectedVehicleTier: (tier: string) => {
+    set({ selectedVehicleTier: tier });
+  },
+
+  confirmBooking: (tierId: string, fare: number) => {
+    // Generate fresh 4-digit OTP
+    const generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
+    const city = get().selectedCity.name;
+    const pickup = get().pickupLocation;
+
+    set({
+      rideStatus: 'driver_assigned',
+      selectedVehicleTier: tierId,
+      rideOtp: generatedOtp,
+      activeDriver: {
+        name: tierId === 'women_only' ? 'Pooja Kulkarni' : 'Suresh Patil',
+        avatar: tierId === 'women_only' ? '👩‍✈️' : '👨‍✈️',
+        rating: 4.96,
+        vehicleModel: tierId === 'shared_auto' ? 'Bajaj Compact Auto (CNG)' : tierId === 'moto' ? 'Hero Splendor Plus' : 'White Maruti WagonR VXi',
+        plateNumber: city === 'Bengaluru' ? 'KA 03 MN 9284' : city === 'Delhi NCR' ? 'DL 1C AA 3042' : city === 'Mumbai' ? 'MH 02 CR 6120' : 'MH 14 GH 7821',
+        companyAffiliation: 'Verified Corporate Commuter',
+        phone: '+91 98220 ' + Math.floor(10000 + Math.random() * 90000),
+        startOtp: generatedOtp,
+        currentLat: pickup.latitude - 0.003,
+        currentLng: pickup.longitude - 0.002,
+      },
+    });
+  },
+
+  startTrip: () => {
+    set({ rideStatus: 'in_progress' });
+  },
+
+  completeTrip: () => {
+    set({ rideStatus: 'completed' });
+  },
+
+  resetRideBooking: () => {
+    set({ rideStatus: 'idle' });
+  },
 
   loginDemoUser: async (name = 'Rahul Sharma') => {
     set({ isLoading: true });
@@ -167,16 +271,15 @@ export const useRideStore = create<RideState>((set, get) => ({
       const profile = await api.getProfile();
       set({ currentUser: profile, isLoading: false });
     } catch {
-      // Keep rich demo profile
       set({
         currentUser: {
-          id: 'pune_demo_user_1',
+          id: 'in_user_1',
           phone: '+919820011001',
           name,
           email: 'rahul.sharma@tcs.com',
           gender: 'male',
-          avg_rating: 4.9,
-          total_rides: 42,
+          avg_rating: 4.95,
+          total_rides: 48,
           is_verified: true,
           preferred_vehicle: 'cab',
         },
@@ -206,7 +309,6 @@ export const useRideStore = create<RideState>((set, get) => ({
       get().searchMatches(journey.id);
       return journey;
     } catch (e: any) {
-      // Mock journey creation
       const mockJourney: Journey = {
         id: 'journey_' + Date.now(),
         user_id: get().currentUser?.id || 'demo_user',
@@ -252,13 +354,13 @@ export const useRideStore = create<RideState>((set, get) => ({
   formGroupFromMatch: async (match: MatchResult) => {
     set({ isLoading: true });
     try {
-      const group = await api.createGroup({ match_id: match.id, name: 'Pune Hinjewadi Pool' });
+      const group = await api.createGroup({ match_id: match.id, name: 'Pan-India Corporate Pool' });
       set({ activeGroup: group, isLoading: false });
       return group;
     } catch {
       const mockGroup: RideGroup = {
         id: 'group_' + Date.now(),
-        name: 'Wakad-Hinjewadi Commute',
+        name: 'Corporate Commute Pool',
         match_id: match.id,
         status: 'forming',
         max_members: 4,
@@ -314,9 +416,9 @@ export const useRideStore = create<RideState>((set, get) => ({
     try {
       await api.triggerSos({
         group_id: get().activeGroup?.id,
-        lat: 18.5987,
-        lng: 73.7634,
-        message: message || 'EMERGENCY SOS Triggered from Black Ship Mobile App',
+        lat: get().pickupLocation.latitude,
+        lng: get().pickupLocation.longitude,
+        message: message || 'EMERGENCY SOS: Panic signal from Black Ship Pan-India Mobility App',
       });
     } catch (e) {
       console.log('Local SOS triggered:', e);

@@ -6,6 +6,7 @@ export interface ThemeColors {
   surfaceLight: string;
   surfaceElevated: string;
   cardBorder: string;
+  border: string;
   primary: string;
   primaryLight: string;
   accent: string;
@@ -16,6 +17,7 @@ export interface ThemeColors {
   danger: string;
   dangerLight: string;
   textPrimary: string;
+  text: string;
   textSecondary: string;
   textMuted: string;
   white: string;
@@ -31,6 +33,7 @@ export const DARK_THEME: ThemeColors = {
   surfaceLight: "#1E293B",
   surfaceElevated: "#17233D",
   cardBorder: "#1E293D",
+  border: "#1E293D",
   primary: "#3B82F6",
   primaryLight: "#60A5FA",
   accent: "#06B6D4",
@@ -41,6 +44,7 @@ export const DARK_THEME: ThemeColors = {
   danger: "#EF4444",
   dangerLight: "rgba(239, 68, 68, 0.15)",
   textPrimary: "#F8FAFC",
+  text: "#F8FAFC",
   textSecondary: "#94A3B8",
   textMuted: "#64748B",
   white: "#FFFFFF",
@@ -56,6 +60,7 @@ export const LIGHT_THEME: ThemeColors = {
   surfaceLight: "#F1F5F9",
   surfaceElevated: "#FFFFFF",
   cardBorder: "#E2E8F0",
+  border: "#E2E8F0",
   primary: "#2563EB",
   primaryLight: "#3B82F6",
   accent: "#0284C7",
@@ -66,6 +71,7 @@ export const LIGHT_THEME: ThemeColors = {
   danger: "#DC2626",
   dangerLight: "rgba(220, 38, 38, 0.12)",
   textPrimary: "#0F172A",
+  text: "#0F172A",
   textSecondary: "#475569",
   textMuted: "#94A3B8",
   white: "#FFFFFF",

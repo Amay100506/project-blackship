@@ -5,6 +5,7 @@ import { useTheme, RADIUS } from '../theme';
 interface BadgeProps {
   label: string;
   variant?: 'primary' | 'success' | 'warning' | 'danger' | 'neutral' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
   icon?: React.ReactNode;

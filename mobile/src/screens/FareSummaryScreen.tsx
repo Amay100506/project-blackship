@@ -1,72 +1,133 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { FareBreakdown } from '../components/FareBreakdown';
+import { useRideStore } from '../store/useRideStore';
+import { calculateFares } from '../services/indiaLocationService';
+
+const UPI_APPS = [
+  { id: 'gpay', name: 'Google Pay', icon: '🟢' },
+  { id: 'phonepe', name: 'PhonePe', icon: '🟣' },
+  { id: 'paytm', name: 'Paytm UPI', icon: '🔵' },
+  { id: 'bhim', name: 'BHIM UPI', icon: '🇮🇳' },
+  { id: 'cash', name: 'Cash on Drop', icon: '💵' },
+];
 
 export const FareSummaryScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
+  const { selectedCity, tripDistanceKm, selectedVehicleTier, activeDriver, resetRideBooking } = useRideStore();
   const [rating, setRating] = useState(5);
+  const [selectedUpi, setSelectedUpi] = useState('gpay');
   const [settled, setSettled] = useState(false);
+
+  const estimates = useMemo(() => calculateFares(tripDistanceKm), [tripDistanceKm]);
+  const currentEstimate = useMemo(() => {
+    return estimates.find((e) => e.id === selectedVehicleTier) || estimates[0];
+  }, [estimates, selectedVehicleTier]);
 
   const handleSettle = () => {
     setSettled(true);
+    const upiName = UPI_APPS.find((u) => u.id === selectedUpi)?.name || 'UPI';
     Alert.alert(
-      'Fare Confirmed & Settled',
-      'You saved ₹130 on this trip! Settle directly with co-rider or driver via UPI. Added to your savings dashboard.',
-      [{ text: 'View Savings Dashboard', onPress: () => navigation.navigate('SavingsDashboard') }]
+      'Payment Initiated & Settled',
+      `Payment of ₹${currentEstimate.fareRupees} processed via ${upiName}. Added ₹${currentEstimate.savingsRupees} to your commute savings!`,
+      [
+        {
+          text: 'Back to Home',
+          onPress: () => {
+            resetRideBooking();
+            navigation.navigate('Ride');
+          },
+        },
+      ]
     );
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
-        title="Fare Summary & Split"
-        subtitle="Transparent Urban Ride Sharing"
+        title="Ride Fare & Payment"
+        subtitle={`${selectedCity.name} Urban Corridor`}
         onBack={() => navigation.goBack()}
       />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Interactive Smart Fare Engine Component */}
+        {/* Dynamic Fare Breakdown Component */}
         <FareBreakdown
-          totalFare={260}
-          riderADistanceKm={7.5}
-          riderBDistanceKm={7.2}
+          totalFare={currentEstimate.originalFareRupees}
+          riderADistanceKm={tripDistanceKm}
+          riderBDistanceKm={Math.max(1, tripDistanceKm - 0.4)}
           riderAName="You (Rahul Sharma)"
-          riderBName="Ananya Deshmukh"
-          vehicleCategory="AC Prime Cab"
+          riderBName={activeDriver?.name || 'Suresh Patil'}
+          vehicleCategory={currentEstimate.name}
         />
 
         {/* Corridor Journey Details Card */}
-        <Card style={[styles.detailCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
-          <Text style={[styles.cardTitle, { color: colors.textMuted }]}>CORRIDOR TELEMETRY</Text>
+        <Card style={[styles.detailCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.textSecondary }]}>COMMUTE METRICS</Text>
           <View style={styles.telemetryRow}>
             <View style={styles.telemetryItem}>
-              <Text style={[styles.telemetryVal, { color: colors.textPrimary }]}>7.5 km</Text>
-              <Text style={[styles.telemetryLbl, { color: colors.textSecondary }]}>Total Shared Route</Text>
+              <Text style={[styles.telemetryVal, { color: colors.text }]}>{tripDistanceKm} km</Text>
+              <Text style={[styles.telemetryLbl, { color: colors.textSecondary }]}>Trip Distance</Text>
             </View>
-            <View style={[styles.vertLine, { backgroundColor: colors.cardBorder }]} />
+            <View style={[styles.vertLine, { backgroundColor: colors.border }]} />
             <View style={styles.telemetryItem}>
-              <Text style={[styles.telemetryVal, { color: colors.textPrimary }]}>18 mins</Text>
-              <Text style={[styles.telemetryLbl, { color: colors.textSecondary }]}>Travel Duration</Text>
+              <Text style={[styles.telemetryVal, { color: colors.text }]}>18 mins</Text>
+              <Text style={[styles.telemetryLbl, { color: colors.textSecondary }]}>Duration</Text>
             </View>
-            <View style={[styles.vertLine, { backgroundColor: colors.cardBorder }]} />
+            <View style={[styles.vertLine, { backgroundColor: colors.border }]} />
             <View style={styles.telemetryItem}>
-              <Text style={[styles.telemetryVal, { color: colors.success }]}>+3.5m</Text>
-              <Text style={[styles.telemetryLbl, { color: colors.textSecondary }]}>Pickup Detour</Text>
+              <Text style={[styles.telemetryVal, { color: '#10B981' }]}>
+                ₹{currentEstimate.savingsRupees}
+              </Text>
+              <Text style={[styles.telemetryLbl, { color: colors.textSecondary }]}>Commute Savings</Text>
             </View>
           </View>
         </Card>
 
+        {/* UPI Payment Methods */}
+        <Card style={[styles.upiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.textSecondary }]}>SELECT PAYMENT METHOD</Text>
+          <View style={styles.upiGrid}>
+            {UPI_APPS.map((app) => {
+              const isSelected = selectedUpi === app.id;
+              return (
+                <TouchableOpacity
+                  key={app.id}
+                  style={[
+                    styles.upiPill,
+                    {
+                      backgroundColor: isSelected
+                        ? isDark
+                          ? '#1E293B'
+                          : '#EFF6FF'
+                        : isDark
+                        ? '#0F172A'
+                        : '#F8FAFC',
+                      borderColor: isSelected ? colors.primary : colors.border,
+                    },
+                  ]}
+                  onPress={() => setSelectedUpi(app.id)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.upiIcon}>{app.icon}</Text>
+                  <Text style={[styles.upiName, { color: colors.text }]}>{app.name}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </Card>
+
         {/* Post-Ride Rating & Safety Feedback */}
-        <Card style={[styles.ratingCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
-          <Text style={[styles.rateTitle, { color: colors.textPrimary }]}>
-            How was your shared ride with Ananya?
+        <Card style={[styles.ratingCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.rateTitle, { color: colors.text }]}>
+            Rate your ride with {activeDriver?.name || 'Driver'}
           </Text>
           <Text style={[styles.rateSubtitle, { color: colors.textSecondary }]}>
-            Verified Co-Commuter • Infosys Hinjewadi Phase 1
+            {activeDriver?.vehicleModel} • {activeDriver?.plateNumber}
           </Text>
 
           <View style={styles.starsContainer}>
@@ -77,7 +138,12 @@ export const FareSummaryScreen = ({ navigation }: any) => {
                 activeOpacity={0.7}
                 style={styles.starTouch}
               >
-                <Text style={[styles.starSymbol, { color: star <= rating ? colors.warning : colors.surfaceLight }]}>
+                <Text
+                  style={[
+                    styles.starSymbol,
+                    { color: star <= rating ? '#EAB308' : isDark ? '#334155' : '#CBD5E1' },
+                  ]}
+                >
                   ★
                 </Text>
               </TouchableOpacity>
@@ -87,7 +153,7 @@ export const FareSummaryScreen = ({ navigation }: any) => {
 
         {/* Direct Settlement Action */}
         <Button
-          title={settled ? 'Fare Confirmed ✓' : 'Confirm Split & Settle (₹130)'}
+          title={settled ? 'Payment Completed ✓' : `Pay ₹${currentEstimate.fareRupees} via UPI`}
           variant={settled ? 'secondary' : 'success'}
           size="lg"
           disabled={settled}
@@ -108,11 +174,11 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     padding: SPACING.md,
-    borderRadius: RADIUS.xl,
-    marginTop: SPACING.xs,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    marginTop: SPACING.sm,
   },
   cardTitle: {
-    ...FONTS.caption,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1,
@@ -127,11 +193,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   telemetryVal: {
-    ...FONTS.bold,
     fontSize: 16,
+    fontWeight: '800',
   },
   telemetryLbl: {
-    ...FONTS.caption,
     fontSize: 10,
     marginTop: 2,
   },
@@ -139,20 +204,47 @@ const styles = StyleSheet.create({
     width: 1,
     height: 28,
   },
+  upiCard: {
+    padding: SPACING.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    marginTop: SPACING.sm,
+  },
+  upiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  upiPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+  },
+  upiIcon: {
+    fontSize: 16,
+    marginRight: 6,
+  },
+  upiName: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
   ratingCard: {
     alignItems: 'center',
     paddingVertical: SPACING.lg,
-    borderRadius: RADIUS.xl,
-    marginTop: SPACING.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    marginTop: SPACING.sm,
   },
   rateTitle: {
-    ...FONTS.semiBold,
     fontSize: 15,
+    fontWeight: '700',
     textAlign: 'center',
   },
   rateSubtitle: {
-    ...FONTS.caption,
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 3,
   },
   starsContainer: {
