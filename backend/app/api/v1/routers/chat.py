@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.routers.users import get_current_db_user
@@ -26,6 +26,9 @@ async def get_chat_history(
     db: AsyncSession = Depends(get_db),
 ):
     """Retrieve chat message history for an active ride group."""
+    is_member = await ChatService.verify_membership(db, group_id, user.id)
+    if not is_member and not getattr(user, "is_admin", False):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden: You are not a member of this ride group")
     return await ChatService.get_messages(db=db, group_id=group_id, limit=limit, before_id=before_id)
 
 

@@ -40,7 +40,7 @@ async def list_communities(
             name=c.name,
             description=c.description,
             community_type=c.community_type.value if hasattr(c.community_type, "value") else str(c.community_type),
-            invite_code=c.invite_code,
+            invite_code=c.invite_code if c.is_public else None,
             is_public=c.is_public,
             member_count=c.member_count,
             created_at=c.created_at,

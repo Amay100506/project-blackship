@@ -73,6 +73,22 @@ class ChatService:
         return message
 
     @staticmethod
+    async def verify_membership(
+        db: AsyncSession,
+        group_id: uuid.UUID,
+        user_id: uuid.UUID,
+    ) -> bool:
+        """Check if user is an accepted or pending member of the ride group."""
+        res = await db.execute(
+            select(RideMember).where(
+                RideMember.group_id == group_id,
+                RideMember.user_id == user_id,
+                RideMember.status.in_([MemberStatusEnum.accepted, MemberStatusEnum.pending]),
+            )
+        )
+        return res.scalar_one_or_none() is not None
+
+    @staticmethod
     async def get_messages(
         db: AsyncSession,
         group_id: uuid.UUID,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from geoalchemy2.functions import ST_GeomFromText
@@ -134,3 +134,84 @@ async def cancel_journey(db: AsyncSession, journey: Journey) -> Journey:
     await db.flush()
     logger.info("Journey %s cancelled", journey.id)
     return journey
+
+
+async def list_radar_journeys(
+    db: AsyncSession,
+    lat: float,
+    lng: float,
+    radius_km: float = 10.0,
+    vehicle_category: Optional[str] = None,
+    time_window_minutes: int = 60,
+    exclude_user_id: Optional[uuid.UUID] = None,
+) -> List[dict]:
+    """Retrieve nearby pending journeys with privacy-preserving approximate locations (Module 4: Ride Radar)."""
+    import hashlib
+    from sqlalchemy.orm import selectinload
+
+    delta_lat = radius_km / 111.0
+    delta_lng = radius_km / 105.0
+
+    now = datetime.now(timezone.utc)
+    max_dep = now + timedelta(minutes=time_window_minutes)
+
+    stmt = (
+        select(Journey)
+        .options(selectinload(Journey.user))
+        .where(
+            Journey.status == JourneyStatusEnum.pending,
+            Journey.seats_available >= 1,
+            Journey.pickup_lat.between(lat - delta_lat, lat + delta_lat),
+            Journey.pickup_lng.between(lng - delta_lng, lng + delta_lng),
+        )
+    )
+    if exclude_user_id:
+        stmt = stmt.where(Journey.user_id != exclude_user_id)
+    if vehicle_category:
+        stmt = stmt.where(Journey.vehicle_category == vehicle_category)
+
+    res = await db.execute(stmt)
+    journeys = res.scalars().all()
+
+    radar_items = []
+    for j in journeys:
+        # Check actual haversine distance
+        dist = haversine(lat, lng, j.pickup_lat, j.pickup_lng)
+        if dist > radius_km:
+            continue
+
+        # Deterministic coordinate fuzzing (~250-350m offset based on journey ID hash)
+        seed = str(j.id)
+        h = int(hashlib.md5(seed.encode()).hexdigest()[:6], 16)
+        fuzz_lat = round(j.pickup_lat + (((h % 500) - 250) / 100000.0), 4)
+        fuzz_lng = round(j.pickup_lng + ((((h >> 8) % 500) - 250) / 100000.0), 4)
+
+        # Privacy alias for username
+        u_name = j.user.name if j.user else "Commuter"
+        parts = u_name.split()
+        alias = f"{parts[0]} {parts[1][0]}." if len(parts) > 1 else parts[0]
+
+        solo = j.solo_fare_estimate_inr or (settings.BASE_FARE_INR + (j.route_distance_km or 8.0) * settings.PER_KM_RATE_INR)
+        shared = round((solo * 1.10) / 2.0, 2)
+        savings = round(solo - shared, 2)
+
+        radar_items.append({
+            "id": j.id,
+            "approximate_pickup_lat": fuzz_lat,
+            "approximate_pickup_lng": fuzz_lng,
+            "approximate_pickup_area": j.pickup_address.split(",")[0] if j.pickup_address else "Nearby corridor",
+            "approximate_destination_area": j.destination_address.split(",")[0] if j.destination_address else "Destination area",
+            "vehicle_category": j.vehicle_category,
+            "seats_available": j.seats_available,
+            "departure_time": j.departure_time,
+            "flexible_minutes": j.flexible_minutes,
+            "estimated_shared_fare_inr": shared,
+            "estimated_savings_inr": savings,
+            "user_name_alias": alias,
+            "user_rating": j.user.avg_rating if j.user else 5.0,
+            "user_verified": j.user.is_verified if j.user else False,
+            "distance_km": round(dist, 2),
+        })
+
+    radar_items.sort(key=lambda x: x["distance_km"])
+    return radar_items

@@ -20,6 +20,18 @@ from app.services.matching_service import MatchingService, evaluate_journey_pair
 router = APIRouter(prefix="/matches", tags=["matches"])
 
 
+async def _assert_journey_owner(db: AsyncSession, journey_id: uuid.UUID, user: User) -> Journey:
+    journey = await db.scalar(select(Journey).where(Journey.id == journey_id))
+    if not journey:
+        raise HTTPException(status_code=404, detail="Journey not found")
+    if journey.user_id != user.id and not getattr(user, "is_admin", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: You are not authorized to query matches for this journey",
+        )
+    return journey
+
+
 @router.get("", response_model=List[MatchResponse])
 async def list_matches_for_journey(
     journey_id: uuid.UUID = Query(..., description="ID of the journey to find matches for"),
@@ -28,6 +40,7 @@ async def list_matches_for_journey(
     db: AsyncSession = Depends(get_db),
 ):
     """Retrieve all ranked matches for a given journey."""
+    await _assert_journey_owner(db, journey_id, user)
     matches = await MatchingService.find_matches_for_journey(
         db=db, journey_id=journey_id, persist=True, rank_by=rank_by
     )
@@ -42,6 +55,7 @@ async def discover_matches_realtime(
     db: AsyncSession = Depends(get_db),
 ):
     """Ride Radar: Run real-time geospatial matching engine with ranking."""
+    await _assert_journey_owner(db, payload.journey_id, user)
     return await MatchingService.find_matches_for_journey(
         db=db, journey_id=payload.journey_id, persist=True, rank_by=rank_by
     )
@@ -54,6 +68,7 @@ async def get_reverse_commute_matches(
     db: AsyncSession = Depends(get_db),
 ) -> List[Dict[str, Any]]:
     """Identify reverse / return-leg commute matches (e.g. Hinjewadi -> Wakad in evening)."""
+    await _assert_journey_owner(db, journey_id, user)
     return await MatchingService.find_reverse_matches_for_journey(db=db, journey_id=journey_id)
 
 
@@ -82,6 +97,12 @@ async def get_match_explainability(
     if not ja or not jb:
         raise HTTPException(status_code=404, detail="Journey pair not found")
 
+    if user.id not in (ja.user_id, jb.user_id) and not getattr(user, "is_admin", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: You are not a participant in this match",
+        )
+
     eval_res = evaluate_journey_pair(ja, jb)
     return {
         "match_id": str(match.id),
@@ -103,4 +124,13 @@ async def get_match_detail(
     match = res.scalar_one_or_none()
     if not match:
         raise HTTPException(status_code=404, detail="Match not found")
+
+    ja = await db.scalar(select(Journey).where(Journey.id == match.journey_a_id))
+    jb = await db.scalar(select(Journey).where(Journey.id == match.journey_b_id))
+    if ja and jb and user.id not in (ja.user_id, jb.user_id) and not getattr(user, "is_admin", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: You are not a participant in this match",
+        )
+
     return match

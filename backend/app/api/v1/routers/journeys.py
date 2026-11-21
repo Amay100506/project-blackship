@@ -13,12 +13,13 @@ from app.api.v1.routers.users import get_current_db_user
 from app.core.database import get_db
 from app.models.journey import Journey, JourneyStatusEnum
 from app.models.user import User
-from app.schemas.journey import JourneyCreate, JourneyResponse, JourneyUpdate
+from app.schemas.journey import JourneyCreate, JourneyResponse, JourneyUpdate, RadarJourneyItem
 from app.services.journey_service import (
     cancel_journey,
     create_journey,
     get_journey_by_id,
     list_journeys_for_user,
+    list_radar_journeys,
     update_journey,
 )
 from app.services.matching_service import MatchingService
@@ -26,6 +27,28 @@ from app.services.matching_service import MatchingService
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/journeys", tags=["journeys"])
+
+
+@router.get("/radar", response_model=List[RadarJourneyItem])
+async def explore_ride_radar(
+    lat: float = Query(18.5987, ge=-90, le=90, description="Center latitude (e.g. Wakad)"),
+    lng: float = Query(73.7634, ge=-180, le=180, description="Center longitude (e.g. Wakad)"),
+    radius_km: float = Query(10.0, ge=0.5, le=50.0, description="Search radius in km"),
+    vehicle_category: Optional[str] = Query(None, description="Optional vehicle category filter"),
+    time_window_minutes: int = Query(60, ge=5, le=240, description="Max minutes until departure"),
+    user: User = Depends(get_current_db_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Ride Radar: Discover nearby published journeys with privacy-preserving approximate locations."""
+    return await list_radar_journeys(
+        db=db,
+        lat=lat,
+        lng=lng,
+        radius_km=radius_km,
+        vehicle_category=vehicle_category,
+        time_window_minutes=time_window_minutes,
+        exclude_user_id=user.id,
+    )
 
 
 @router.post("", response_model=JourneyResponse, status_code=status.HTTP_201_CREATED)

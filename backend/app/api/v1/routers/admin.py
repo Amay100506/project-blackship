@@ -10,12 +10,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.security import verify_admin_access
 from app.models.journey import Journey
 from app.models.match import RideMatch
 from app.models.safety import Report
 from app.models.user import User
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(verify_admin_access)])
 
 
 @router.get("/stats")

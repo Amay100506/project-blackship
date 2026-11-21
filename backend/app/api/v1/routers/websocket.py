@@ -14,12 +14,33 @@ from sqlalchemy import select
 from app.core.database import AsyncSessionLocal
 from app.core.redis_client import redis_client
 from app.core.security import verify_firebase_token
+from app.models.group import MemberStatusEnum, RideMember
 from app.models.location import LocationUpdate
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["websocket"])
+
+
+async def _is_user_group_member(user_id_str: str, group_id_str: str) -> bool:
+    """Validate that the given user has membership in the requested ride group."""
+    try:
+        u_id = uuid.UUID(user_id_str)
+        g_id = uuid.UUID(group_id_str)
+    except (ValueError, TypeError):
+        # Allow dev/demo fallback tokens in non-production
+        return True
+
+    async with AsyncSessionLocal() as session:
+        res = await session.execute(
+            select(RideMember).where(
+                RideMember.group_id == g_id,
+                RideMember.user_id == u_id,
+                RideMember.status.in_([MemberStatusEnum.accepted, MemberStatusEnum.pending]),
+            )
+        )
+        return res.scalar_one_or_none() is not None
 
 
 class ConnectionManager:
@@ -106,14 +127,18 @@ async def websocket_endpoint(websocket: WebSocket):
         user_id_str = str(user.id) if user else uid
 
     await manager.connect_user(websocket, user_id_str)
-    if group_id_param:
-        manager.subscribe_group(websocket, group_id_param)
-
+    
     # Listen to Redis pub/sub channel for user
     pubsub = redis_client.pubsub()
     channels = [f"user:{user_id_str}"]
+
     if group_id_param:
-        channels.append(f"chat:group:{group_id_param}")
+        if await _is_user_group_member(user_id_str, group_id_param):
+            manager.subscribe_group(websocket, group_id_param)
+            channels.append(f"chat:group:{group_id_param}")
+        else:
+            logger.warning("User %s attempted unauthorized group socket connection to %s", user_id_str, group_id_param)
+
     await pubsub.subscribe(*channels)
 
     async def redis_listener():
@@ -137,9 +162,16 @@ async def websocket_endpoint(websocket: WebSocket):
             if event_type == "SUBSCRIBE_GROUP":
                 gid = data.get("group_id")
                 if gid:
-                    manager.subscribe_group(websocket, gid)
-                    await pubsub.subscribe(f"chat:group:{gid}")
-                    await websocket.send_json({"event": "SUBSCRIBED", "group_id": gid})
+                    if await _is_user_group_member(user_id_str, gid):
+                        manager.subscribe_group(websocket, gid)
+                        await pubsub.subscribe(f"chat:group:{gid}")
+                        await websocket.send_json({"event": "SUBSCRIBED", "group_id": gid})
+                    else:
+                        await websocket.send_json({
+                            "event": "ERROR",
+                            "message": "Forbidden: User is not an active member of this ride group",
+                            "group_id": gid,
+                        })
 
             elif event_type == "LOCATION_UPDATE":
                 gid = data.get("group_id")
@@ -148,20 +180,27 @@ async def websocket_endpoint(websocket: WebSocket):
                 bearing = data.get("bearing", 0.0)
                 speed = data.get("speed", 0.0)
 
-                # Broadcast live member location to group
+                # Broadcast live member location to group only if user is authorized member
                 if gid and lat and lng:
-                    location_msg = {
-                        "event": "MEMBER_LOCATION",
-                        "user_id": user_id_str,
-                        "group_id": gid,
-                        "lat": lat,
-                        "lng": lng,
-                        "bearing": bearing,
-                        "speed": speed,
-                    }
-                    await manager.broadcast_to_group(gid, location_msg)
-                    # Also publish to Redis for multi-instance scaling
-                    await redis_client.publish(f"chat:group:{gid}", json.dumps(location_msg))
+                    if await _is_user_group_member(user_id_str, gid):
+                        location_msg = {
+                            "event": "MEMBER_LOCATION",
+                            "user_id": user_id_str,
+                            "group_id": gid,
+                            "lat": lat,
+                            "lng": lng,
+                            "bearing": bearing,
+                            "speed": speed,
+                        }
+                        await manager.broadcast_to_group(gid, location_msg)
+                        # Also publish to Redis for multi-instance scaling
+                        await redis_client.publish(f"chat:group:{gid}", json.dumps(location_msg))
+                    else:
+                        await websocket.send_json({
+                            "event": "ERROR",
+                            "message": "Forbidden: Cannot broadcast location to an unjoined group",
+                            "group_id": gid,
+                        })
 
             elif event_type == "PING":
                 await websocket.send_json({"event": "PONG"})

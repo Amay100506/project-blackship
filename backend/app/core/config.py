@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "change-me"
     ENVIRONMENT: str = "development"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 h
+    ADMIN_API_KEY: str = "blackship_admin_dev_secret_key"
 
     # ── Observability ──────────────────────────────────────────────────────────
     SENTRY_DSN: str = ""

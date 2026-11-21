@@ -34,6 +34,24 @@ class JourneyUpdate(BaseModel):
     status: Optional[JourneyStatusEnum] = None
 
 
+class RadarJourneyItem(BaseModel):
+    id: uuid.UUID
+    approximate_pickup_lat: float
+    approximate_pickup_lng: float
+    approximate_pickup_area: Optional[str] = None
+    approximate_destination_area: Optional[str] = None
+    vehicle_category: VehicleCategoryEnum
+    seats_available: int
+    departure_time: datetime
+    flexible_minutes: int
+    estimated_shared_fare_inr: float
+    estimated_savings_inr: float
+    user_name_alias: str
+    user_rating: float
+    user_verified: bool
+    distance_km: float
+
+
 class JourneyResponse(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID

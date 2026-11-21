@@ -33,6 +33,7 @@ from app.core.config import settings
 from app.core.redis_client import redis_client
 from app.models.journey import Journey, JourneyStatusEnum
 from app.models.match import MatchStatusEnum, RideMatch
+from app.models.safety import Block
 from app.models.user import VehicleCategoryEnum
 from app.utils.geo import (
     assign_corridor_cluster,
@@ -355,6 +356,28 @@ class MatchingService:
         time_window_start = journey.departure_time - timedelta(minutes=settings.MAX_TIME_GAP_MINUTES)
         time_window_end = journey.departure_time + timedelta(minutes=settings.MAX_TIME_GAP_MINUTES)
 
+        # Exclude blocked users both ways
+        j_uid = journey.user_id if isinstance(journey.user_id, uuid.UUID) else uuid.UUID(str(journey.user_id))
+        block_query = select(Block).where(
+            or_(
+                Block.blocker_id == j_uid,
+                Block.blocked_id == j_uid,
+            )
+        )
+        block_res = await db.execute(block_query)
+        blocks = block_res.scalars().all()
+
+        excluded_user_ids = {str(j_uid), j_uid}
+        for b in blocks:
+            excluded_user_ids.add(b.blocker_id)
+            excluded_user_ids.add(str(b.blocker_id))
+            excluded_user_ids.add(b.blocked_id)
+            excluded_user_ids.add(str(b.blocked_id))
+
+        # Spatial bounding box pre-filter for database indexed scan
+        delta_lat = (settings.MAX_PICKUP_DISTANCE_KM * 2.5) / 111.0
+        delta_lng = (settings.MAX_PICKUP_DISTANCE_KM * 2.5) / 105.0
+
         query = select(Journey).where(
             and_(
                 Journey.id != journey.id,
@@ -364,6 +387,8 @@ class MatchingService:
                 Journey.departure_time >= time_window_start,
                 Journey.departure_time <= time_window_end,
                 Journey.seats_available >= 1,
+                Journey.pickup_lat.between(journey.pickup_lat - delta_lat, journey.pickup_lat + delta_lat),
+                Journey.pickup_lng.between(journey.pickup_lng - delta_lng, journey.pickup_lng + delta_lng),
             )
         )
         candidates_res = await db.execute(query)
@@ -372,6 +397,9 @@ class MatchingService:
         matches_found: List[RideMatch] = []
 
         for candidate in candidates:
+            if candidate.user_id in excluded_user_ids or str(candidate.user_id) in excluded_user_ids:
+                continue
+
             eval_res = evaluate_journey_pair(journey, candidate)
             if not eval_res.is_match:
                 continue

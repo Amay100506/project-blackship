@@ -56,7 +56,7 @@ class SafetyService:
         user_res = await db.execute(select(User).where(User.id == ratee_id))
         user = user_res.scalar_one_or_none()
         if user and new_avg is not None:
-            user.rating = round(float(new_avg), 2)
+            user.avg_rating = round(float(new_avg), 2)
             user.total_rides = count
 
         await db.commit()

@@ -47,6 +47,8 @@ async def get_group_details(
     group = await GroupService.get_group(db=db, group_id=group_id)
     if not group:
         raise HTTPException(status_code=404, detail="Ride group not found")
+    if not any(m.user_id == user.id for m in group.members) and not getattr(user, "is_admin", False):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden: You are not a member of this ride group")
     return group
 
 
@@ -60,6 +62,8 @@ async def list_group_members(
     group = await GroupService.get_group(db=db, group_id=group_id)
     if not group:
         raise HTTPException(status_code=404, detail="Ride group not found")
+    if not any(m.user_id == user.id for m in group.members) and not getattr(user, "is_admin", False):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden: You are not a member of this ride group")
     return group.members
 
 
