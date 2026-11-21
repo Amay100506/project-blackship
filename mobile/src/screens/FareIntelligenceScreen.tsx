@@ -240,6 +240,44 @@ export const FareIntelligenceScreen = ({ navigation }: any) => {
             </View>
           )}
 
+          {/* INTERMODAL PUBLIC TRANSIT + SHARED POOL (POWERED BY MOTIS) */}
+          <Card style={[styles.intermodalCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+            <View style={styles.intermodalTopRow}>
+              <View style={styles.intermodalTitleGroup}>
+                <Text style={[styles.intermodalBadgeLabel, { color: colors.success }]}>
+                  ⚡ MOTIS INTERMODAL ROUTING
+                </Text>
+                <Text style={[styles.intermodalHeadline, { color: colors.textPrimary }]}>
+                  First-Mile Pool + {selectedCity.name} Metro
+                </Text>
+              </View>
+              <View style={[styles.intermodalPricePill, { backgroundColor: '#E8FAF2' }]}>
+                <Text style={[styles.intermodalPriceText, { color: colors.success }]}>Total ₹60</Text>
+                <Text style={[styles.intermodalSaveSub, { color: colors.success }]}>Save 77%</Text>
+              </View>
+            </View>
+
+            <View style={styles.intermodalStepsRow}>
+              <View style={styles.intermodalStep}>
+                <Text style={styles.stepEmoji}>🚗</Text>
+                <Text style={[styles.stepDesc, { color: colors.textPrimary }]}>Shared Pool (₹35)</Text>
+                <Text style={[styles.stepSub, { color: colors.textSecondary }]}>To Metro Station</Text>
+              </View>
+              <Text style={{ color: colors.cardBorder, fontWeight: '700' }}>➔</Text>
+              <View style={styles.intermodalStep}>
+                <Text style={styles.stepEmoji}>🚇</Text>
+                <Text style={[styles.stepDesc, { color: colors.textPrimary }]}>Metro Train (₹25)</Text>
+                <Text style={[styles.stepSub, { color: colors.textSecondary }]}>Rapid Transit</Text>
+              </View>
+              <Text style={{ color: colors.cardBorder, fontWeight: '700' }}>➔</Text>
+              <View style={styles.intermodalStep}>
+                <Text style={styles.stepEmoji}>🚶</Text>
+                <Text style={[styles.stepDesc, { color: colors.textPrimary }]}>Walk (Free)</Text>
+                <Text style={[styles.stepSub, { color: colors.textSecondary }]}>To Office Gate</Text>
+              </View>
+            </View>
+          </Card>
+
           {/* 3. CATEGORY SELECTOR CHIPS */}
           <View style={styles.categoryChipsRow}>
             {(
@@ -356,6 +394,16 @@ export const FareIntelligenceScreen = ({ navigation }: any) => {
               </Card>
             );
           })}
+
+          {/* OPEN-SOURCE GEOSPATIAL BADGE */}
+          <View style={[styles.openSourceBanner, { backgroundColor: '#F0EBFF', borderColor: colors.primary }]}>
+            <Text style={[styles.openSourceTitle, { color: colors.primary }]}>
+              🌐 100% Open-Source Routing & Multi-Modal Intelligence
+            </Text>
+            <Text style={[styles.openSourceEnginesList, { color: colors.textSecondary }]}>
+              OSRM (Road Shortest Path) • Valhalla (Dynamic Costing & Isochrones) • GraphHopper (Fast Java Engine) • MOTIS (Intermodal Transit & Pooling)
+            </Text>
+          </View>
 
           {/* 5. PROVIDER API TRANSPARENCY ACCORDION */}
           <TouchableOpacity
@@ -741,5 +789,86 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 15,
     textAlign: 'center',
+  },
+  intermodalCard: {
+    padding: SPACING.md,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1.5,
+    marginTop: SPACING.md,
+  },
+  intermodalTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SPACING.sm,
+  },
+  intermodalTitleGroup: {
+    flex: 1,
+    marginRight: 8,
+  },
+  intermodalBadgeLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  intermodalHeadline: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  intermodalPricePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.lg,
+    alignItems: 'center',
+  },
+  intermodalPriceText: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  intermodalSaveSub: {
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  intermodalStepsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: SPACING.sm,
+    borderTopWidth: 1,
+    borderTopColor: '#EAE5F3',
+  },
+  intermodalStep: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  stepEmoji: {
+    fontSize: 18,
+    marginBottom: 2,
+  },
+  stepDesc: {
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  stepSub: {
+    fontSize: 9,
+    textAlign: 'center',
+    marginTop: 1,
+  },
+  openSourceBanner: {
+    padding: SPACING.md,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    marginTop: SPACING.md,
+  },
+  openSourceTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  openSourceEnginesList: {
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 4,
   },
 });

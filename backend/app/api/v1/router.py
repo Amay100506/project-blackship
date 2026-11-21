@@ -15,6 +15,7 @@ from app.api.v1.routers.fare_intelligence import router as fare_intelligence_rou
 from app.api.v1.routers.groups import router as groups_router
 from app.api.v1.routers.journeys import router as journeys_router
 from app.api.v1.routers.matches import router as matches_router
+from app.api.v1.routers.open_source_mobility import router as open_source_mobility_router
 from app.api.v1.routers.safety import router as safety_router
 from app.api.v1.routers.savings import router as savings_router
 from app.api.v1.routers.users import router as users_router
@@ -29,6 +30,7 @@ api_v1_router.include_router(matches_router)
 api_v1_router.include_router(groups_router)
 api_v1_router.include_router(fare_router)
 api_v1_router.include_router(fare_intelligence_router)
+api_v1_router.include_router(open_source_mobility_router)
 api_v1_router.include_router(chat_router)
 api_v1_router.include_router(safety_router)
 api_v1_router.include_router(savings_router)

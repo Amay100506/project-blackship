@@ -35,9 +35,15 @@ class Settings(BaseSettings):
     FIREBASE_PROJECT_ID: str = ""
     FIREBASE_CREDENTIALS_PATH: str = ""  # empty → use ADC
 
-    # ── Open-Source Geospatial & Routing (OSRM & OpenStreetMap) ───────────────
-    ROUTING_ENGINE: str = "osrm"  # "osrm" (default open-source), "google", or "synthetic"
+    # ── Open-Source Geospatial & Routing Ecosystem ─────────────────────────────
+    # Supports: OSRM, Valhalla, GraphHopper, and MOTIS (Intermodal Public Transit)
+    ROUTING_ENGINE: str = "hybrid_open_source"  # "hybrid_open_source", "osrm", "valhalla", "graphhopper", "motis"
     OSRM_BASE_URL: str = "https://router.project-osrm.org"
+    VALHALLA_BASE_URL: str = "https://valhalla1.openstreetmap.de"
+    GRAPHHOPPER_BASE_URL: str = "https://graphhopper.com/api/1"
+    GRAPHHOPPER_API_KEY: str = ""  # optional if self-hosted
+    MOTIS_BASE_URL: str = "https://motis-project.de"
+    MOTIS_INTERMODAL_ENABLED: bool = True
     NOMINATIM_BASE_URL: str = "https://nominatim.openstreetmap.org"
 
     # ── Google Maps (Optional Fallback) ────────────────────────────────────────
