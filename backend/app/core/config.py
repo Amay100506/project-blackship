@@ -86,8 +86,14 @@ class Settings(BaseSettings):
     UBER_CLIENT_ID: str = ""
     UBER_CLIENT_SECRET: str = ""
     UBER_SERVER_TOKEN: str = ""
-    OLA_API_KEY: str = ""
+    OLA_API_KEY: str = "SU7P5QvBqSycIUR9bqt0sJ8QsofxHYcBq43BiRQf"
     RAPIDO_API_KEY: str = ""
+
+    # ── Ola Maps Enterprise Suite ──────────────────────────────────────────────
+    OLA_MAPS_API_KEY: str = "SU7P5QvBqSycIUR9bqt0sJ8QsofxHYcBq43BiRQf"
+    OLA_MAPS_CLIENT_ID: str = "b4bec890-4790-4bac-b050-5d0b016b806c"
+    OLA_MAPS_CLIENT_SECRET: str = "f1dec492e8554d2dbc33e6e5c27d848b"
+    OLA_MAPS_BASE_URL: str = "https://api.olamaps.io"
 
     # ── CORS ───────────────────────────────────────────────────────────────────
     ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:8081"

@@ -26,6 +26,7 @@ import {
   CityOption,
   LocationItem,
   searchPanIndiaPlaces,
+  searchPanIndiaPlacesAsync,
   calculateFares,
   generateRoutePoints,
 } from '../services/indiaLocationService';
@@ -126,10 +127,38 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     );
   }, [pickupLocation, dropoffLocation]);
 
-  // Search Results
+  // Search Results with live Ola Maps Places Autocomplete
+  const [onlineResults, setOnlineResults] = useState<LocationItem[]>([]);
+  const [isSearchingOnline, setIsSearchingOnline] = useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    const trimmed = searchQuery.trim();
+    if (trimmed.length >= 2) {
+      setIsSearchingOnline(true);
+      searchPanIndiaPlacesAsync(trimmed, selectedCity.name)
+        .then((res) => {
+          if (active) {
+            setOnlineResults(res);
+            setIsSearchingOnline(false);
+          }
+        })
+        .catch(() => {
+          if (active) setIsSearchingOnline(false);
+        });
+    } else {
+      setOnlineResults([]);
+      setIsSearchingOnline(false);
+    }
+    return () => {
+      active = false;
+    };
+  }, [searchQuery, selectedCity.name]);
+
   const searchResults = useMemo(() => {
+    if (onlineResults.length > 0) return onlineResults;
     return searchPanIndiaPlaces(searchQuery, selectedCity.name);
-  }, [searchQuery, selectedCity]);
+  }, [onlineResults, searchQuery, selectedCity]);
 
   const handleSelectLocation = (loc: LocationItem) => {
     if (activeSearchType === 'pickup') {
@@ -564,6 +593,15 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               onChangeText={setSearchQuery}
               autoFocus={true}
             />
+            {isSearchingOnline ? (
+              <Text style={{ fontSize: 11, color: colors.primary, marginTop: 6, fontWeight: '600' }}>
+                ⚡ Searching Ola Maps live database...
+              </Text>
+            ) : (
+              <Text style={{ fontSize: 10, color: colors.textSecondary, marginTop: 4 }}>
+                Powered by Ola Maps Places & Geocoding
+              </Text>
+            )}
           </View>
 
           <FlatList

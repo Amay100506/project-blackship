@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.core.config import settings
 from app.core.open_source_mobility.graphhopper_engine import GraphHopperEngine
 from app.core.open_source_mobility.motis_engine import MOTISEngine
+from app.core.open_source_mobility.ola_maps_engine import OlaMapsEngine
 from app.core.open_source_mobility.osrm_engine import OSRMEngine
 from app.core.open_source_mobility.valhalla_engine import ValhallaEngine
 from app.utils.geo import encode_polyline, haversine
@@ -21,17 +22,26 @@ logger = logging.getLogger(__name__)
 
 
 class OpenSourceMobilityOrchestrator:
-    """Master orchestrator for open-source geospatial & routing engines."""
+    """Master orchestrator for geospatial & routing engines."""
 
     def __init__(self):
+        self.ola_maps = OlaMapsEngine
         self.osrm = OSRMEngine
         self.valhalla = ValhallaEngine
         self.graphhopper = GraphHopperEngine
         self.motis = MOTISEngine
 
     def get_engines_status(self) -> List[Dict[str, Any]]:
-        """Return connectivity and capability status across all 4 open source engines."""
+        """Return connectivity and capability status across all mobility engines."""
         return [
+            {
+                "id": self.ola_maps.name,
+                "name": self.ola_maps.display_name,
+                "github": "https://maps.olakrutrim.com",
+                "role": "Ola Maps Enterprise Indian Road Navigation & Vector Tiles",
+                "base_url": settings.OLA_MAPS_BASE_URL,
+                "status": "active" if settings.OLA_MAPS_API_KEY else "unconfigured",
+            },
             {
                 "id": self.osrm.name,
                 "name": self.osrm.display_name,
@@ -74,20 +84,25 @@ class OpenSourceMobilityOrchestrator:
         dest_lng: float,
         vehicle_category: str = "cab",
     ) -> Dict[str, Any]:
-        """Fetch route through the open-source chain: OSRM -> Valhalla -> GraphHopper -> Autonomous Offline."""
+        """Fetch route through the chain: Ola Maps -> OSRM -> Valhalla -> GraphHopper -> Autonomous Offline."""
         profile = "driving" if vehicle_category in ("cab", "car", "auto") else "bike"
 
-        # 1. Try OSRM
+        # 1. Try Ola Maps (Live India Road Network & Turn Guidance)
+        ola_res = await self.ola_maps.get_route(origin_lat, origin_lng, dest_lat, dest_lng, vehicle_category)
+        if ola_res:
+            return ola_res
+
+        # 2. Try OSRM
         osrm_res = await self.osrm.get_route(origin_lat, origin_lng, dest_lat, dest_lng, profile)
         if osrm_res:
             return osrm_res
 
-        # 2. Try Valhalla
+        # 3. Try Valhalla
         valhalla_res = await self.valhalla.get_route(origin_lat, origin_lng, dest_lat, dest_lng, vehicle_category)
         if valhalla_res:
             return valhalla_res
 
-        # 3. Try GraphHopper
+        # 4. Try GraphHopper
         gh_res = await self.graphhopper.get_route(origin_lat, origin_lng, dest_lat, dest_lng, vehicle_category)
         if gh_res:
             return gh_res

@@ -91,6 +91,8 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
       <html>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+        <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <style>
@@ -164,14 +166,34 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             transition: all 0.5s ease-out;
           }
 
+          .ola-badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1.5px solid #EAE5F3;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            color: #5426C9;
+            box-shadow: 0 2px 6px rgba(84, 38, 201, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            pointer-events: none;
+          }
+
           @keyframes pulse-ring {
             0% { box-shadow: 0 0 0 0 rgba(84, 38, 201, 0.6); }
             70% { box-shadow: 0 0 0 14px rgba(84, 38, 201, 0); }
             100% { box-shadow: 0 0 0 0 rgba(84, 38, 201, 0); }
           }
           
-          .leaflet-control-attribution { display: none !important; }
-          .leaflet-bar a {
+          .leaflet-control-attribution, .maplibregl-ctrl-attrib { display: none !important; }
+          .leaflet-bar a, .maplibregl-ctrl-group button {
             background-color: #FFFFFF !important;
             color: #5426C9 !important;
             border-bottom: 1px solid #EAE5F3 !important;
@@ -179,117 +201,234 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
         </style>
       </head>
       <body>
+        <div class="ola-badge">⚡ Ola Maps</div>
         <div id="map"></div>
         <script>
-          const map = L.map('map', {
-            zoomControl: false,
-            attributionControl: false
-          }).setView([${pickupLat}, ${pickupLon}], 14);
+          const OLA_KEY = 'SU7P5QvBqSycIUR9bqt0sJ8QsofxHYcBq43BiRQf';
+          const OLA_STYLE = 'https://api.olamaps.io/tiles/vector/v1/styles/default-light-standard/style.json?api_key=' + OLA_KEY;
 
-          // High-clarity, unwatermarked OpenStreetMap raster tiles
-          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            subdomains: ['a', 'b', 'c']
-          }).addTo(map);
+          let useMapLibre = false;
+          try {
+            if (window.maplibregl && maplibregl.supported && maplibregl.supported()) {
+              useMapLibre = true;
+            }
+          } catch (e) {
+            useMapLibre = false;
+          }
 
-          // Add Zoom control at top right
-          L.control.zoom({ position: 'topright' }).addTo(map);
+          if (useMapLibre) {
+            // ── OLA MAPS VECTOR MAP (MapLibre GL) ──
+            const map = new maplibregl.Map({
+              container: 'map',
+              attributionControl: false,
+              style: OLA_STYLE,
+              center: [${pickupLon}, ${pickupLat}],
+              zoom: 14,
+              transformRequest: function(url, resourceType) {
+                if (url.includes('api.olamaps.io') && !url.includes('api_key=')) {
+                  const sep = url.includes('?') ? '&' : '?';
+                  return { url: url + sep + 'api_key=' + OLA_KEY };
+                }
+                return { url: url };
+              }
+            });
 
-          // Custom Pickup Pin
-          const pickupIcon = L.divIcon({
-            className: 'custom-icon',
-            html: '<div class="pickup-pin">📍</div>',
-            iconSize: [34, 34],
-            iconAnchor: [17, 17]
-          });
-          const pickupMarker = L.marker([${pickupLat}, ${pickupLon}], { icon: pickupIcon }).addTo(map);
+            map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
-          // Custom Dropoff Pin
-          let dropMarker = null;
-          if (${hasDrop}) {
-            const dropIcon = L.divIcon({
+            // Pickup Marker
+            const pickupEl = document.createElement('div');
+            pickupEl.className = 'pickup-pin';
+            pickupEl.innerHTML = '📍';
+            new maplibregl.Marker({ element: pickupEl }).setLngLat([${pickupLon}, ${pickupLat}]).addTo(map);
+
+            // Dropoff Marker
+            if (${hasDrop}) {
+              const dropEl = document.createElement('div');
+              dropEl.className = 'drop-pin';
+              dropEl.innerHTML = '🏁';
+              new maplibregl.Marker({ element: dropEl }).setLngLat([${dropLon}, ${dropLat}]).addTo(map);
+            }
+
+            // Route Polyline
+            map.on('load', function() {
+              const rawRoute = ${polylineJson};
+              if (rawRoute && rawRoute.length > 0) {
+                const coordinates = rawRoute.map(function(pt) { return [pt[1], pt[0]]; });
+                map.addSource('route', {
+                  type: 'geojson',
+                  data: {
+                    type: 'Feature',
+                    properties: {},
+                    geometry: {
+                      type: 'LineString',
+                      coordinates: coordinates
+                    }
+                  }
+                });
+                map.addLayer({
+                  id: 'route-line',
+                  type: 'line',
+                  source: 'route',
+                  layout: {
+                    'line-join': 'round',
+                    'line-cap': 'round'
+                  },
+                  paint: {
+                    'line-color': '#5426C9',
+                    'line-width': 5,
+                    'line-opacity': 0.95
+                  }
+                });
+
+                const bounds = new maplibregl.LngLatBounds();
+                bounds.extend([${pickupLon}, ${pickupLat}]);
+                bounds.extend([${dropLon}, ${dropLat}]);
+                coordinates.forEach(function(c) { bounds.extend(c); });
+                map.fitBounds(bounds, { padding: 40 });
+              } else if (${hasDrop}) {
+                const bounds = new maplibregl.LngLatBounds();
+                bounds.extend([${pickupLon}, ${pickupLat}]);
+                bounds.extend([${dropLon}, ${dropLat}]);
+                map.fitBounds(bounds, { padding: 40 });
+              }
+            });
+
+            // Nearby Vehicles
+            const nearby = ${nearbyJson};
+            const nearbyMarkers = [];
+            nearby.forEach(function(veh) {
+              const el = document.createElement('div');
+              el.className = 'nearby-pin';
+              el.innerText = veh.icon;
+              const m = new maplibregl.Marker({ element: el }).setLngLat([veh.lon, veh.lat]).addTo(map);
+              nearbyMarkers.push(m);
+            });
+
+            // Driver Vehicle Marker
+            let driverMarker = null;
+            const driverEl = document.createElement('div');
+            driverEl.id = 'driver-pin-el';
+            driverEl.className = 'driver-pin';
+            driverEl.innerText = '${vehicleEmoji}';
+
+            if (${isTracking} || ${!!driverLocation}) {
+              driverMarker = new maplibregl.Marker({ element: driverEl })
+                .setLngLat([${initialDriverLon}, ${initialDriverLat}])
+                .addTo(map);
+            }
+
+            window.updateDriverPosition = function(lat, lon, bearing) {
+              if (!driverMarker) {
+                driverMarker = new maplibregl.Marker({ element: driverEl }).setLngLat([lon, lat]).addTo(map);
+              } else {
+                driverMarker.setLngLat([lon, lat]);
+              }
+              const pinEl = document.getElementById('driver-pin-el');
+              if (pinEl && typeof bearing === 'number') {
+                pinEl.style.transform = 'rotate(' + bearing + 'deg)';
+              }
+            };
+
+            setInterval(function() {
+              nearbyMarkers.forEach(function(m) {
+                const pos = m.getLngLat();
+                const deltaLat = (Math.random() - 0.5) * 0.0003;
+                const deltaLon = (Math.random() - 0.5) * 0.0003;
+                m.setLngLat([pos.lng + deltaLon, pos.lat + deltaLat]);
+              });
+            }, 3000);
+
+          } else {
+            // ── LEAFLET RASTER FALLBACK ──
+            const map = L.map('map', {
+              zoomControl: false,
+              attributionControl: false
+            }).setView([${pickupLat}, ${pickupLon}], 14);
+
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              maxZoom: 19,
+              subdomains: ['a', 'b', 'c']
+            }).addTo(map);
+
+            L.control.zoom({ position: 'topright' }).addTo(map);
+
+            const pickupIcon = L.divIcon({
               className: 'custom-icon',
-              html: '<div class="drop-pin">🏁</div>',
+              html: '<div class="pickup-pin">📍</div>',
               iconSize: [34, 34],
               iconAnchor: [17, 17]
             });
-            dropMarker = L.marker([${dropLat}, ${dropLon}], { icon: dropIcon }).addTo(map);
-          }
+            L.marker([${pickupLat}, ${pickupLon}], { icon: pickupIcon }).addTo(map);
 
-          // Draw Route Polyline
-          const rawRoute = ${polylineJson};
-          let polyline = null;
-          if (rawRoute && rawRoute.length > 0) {
-            polyline = L.polyline(rawRoute, {
-              color: '#5426C9',
-              weight: 5,
-              opacity: 0.95,
-              lineCap: 'round',
-              lineJoin: 'round'
-            }).addTo(map);
+            if (${hasDrop}) {
+              const dropIcon = L.divIcon({
+                className: 'custom-icon',
+                html: '<div class="drop-pin">🏁</div>',
+                iconSize: [34, 34],
+                iconAnchor: [17, 17]
+              });
+              L.marker([${dropLat}, ${dropLon}], { icon: dropIcon }).addTo(map);
+            }
 
-            const bounds = L.latLngBounds([ [${pickupLat}, ${pickupLon}], [${dropLat}, ${dropLon}], ...rawRoute ]);
-            map.fitBounds(bounds, { padding: [40, 40] });
-          } else if (${hasDrop}) {
-            const bounds = L.latLngBounds([ [${pickupLat}, ${pickupLon}], [${dropLat}, ${dropLon}] ]);
-            map.fitBounds(bounds, { padding: [40, 40] });
-          }
+            const rawRoute = ${polylineJson};
+            if (rawRoute && rawRoute.length > 0) {
+              L.polyline(rawRoute, {
+                color: '#5426C9',
+                weight: 5,
+                opacity: 0.95,
+                lineCap: 'round',
+                lineJoin: 'round'
+              }).addTo(map);
 
-          // Nearby Vehicles
-          const nearby = ${nearbyJson};
-          const nearbyMarkers = [];
-          nearby.forEach(veh => {
-            const nearIcon = L.divIcon({
-              className: 'custom-icon',
-              html: '<div class="nearby-pin">' + veh.icon + '</div>',
-              iconSize: [28, 28],
-              iconAnchor: [14, 14]
+              const bounds = L.latLngBounds([ [${pickupLat}, ${pickupLon}], [${dropLat}, ${dropLon}], ...rawRoute ]);
+              map.fitBounds(bounds, { padding: [40, 40] });
+            }
+
+            const nearby = ${nearbyJson};
+            const nearbyMarkers = [];
+            nearby.forEach(veh => {
+              const nearIcon = L.divIcon({
+                className: 'custom-icon',
+                html: '<div class="nearby-pin">' + veh.icon + '</div>',
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+              });
+              const m = L.marker([veh.lat, veh.lon], { icon: nearIcon }).addTo(map);
+              nearbyMarkers.push(m);
             });
-            const m = L.marker([veh.lat, veh.lon], { icon: nearIcon }).addTo(map);
-            nearbyMarkers.push(m);
-          });
 
-          // Driver Vehicle Marker (Live tracking mode)
-          let driverMarker = null;
-          if (${isTracking} || ${!!driverLocation}) {
-            const driverIcon = L.divIcon({
-              className: 'custom-icon',
-              html: '<div id="driver-pin-el" class="driver-pin">${vehicleEmoji}</div>',
-              iconSize: [42, 42],
-              iconAnchor: [21, 21]
-            });
-            driverMarker = L.marker([${initialDriverLat}, ${initialDriverLon}], { icon: driverIcon }).addTo(map);
-          }
-
-          // Real-time telemetry receiver
-          window.updateDriverPosition = function(lat, lon, bearing) {
-            if (!driverMarker) {
+            let driverMarker = null;
+            if (${isTracking} || ${!!driverLocation}) {
               const driverIcon = L.divIcon({
                 className: 'custom-icon',
                 html: '<div id="driver-pin-el" class="driver-pin">${vehicleEmoji}</div>',
                 iconSize: [42, 42],
                 iconAnchor: [21, 21]
               });
-              driverMarker = L.marker([lat, lon], { icon: driverIcon }).addTo(map);
-            } else {
-              driverMarker.setLatLng([lat, lon]);
+              driverMarker = L.marker([${initialDriverLat}, ${initialDriverLon}], { icon: driverIcon }).addTo(map);
             }
 
-            const pinEl = document.getElementById('driver-pin-el');
-            if (pinEl && typeof bearing === 'number') {
-              pinEl.style.transform = 'rotate(' + bearing + 'deg)';
-            }
-          };
-
-          // Subtle real-time jitter for nearby vehicles to simulate active traffic
-          setInterval(() => {
-            nearbyMarkers.forEach(m => {
-              const pos = m.getLatLng();
-              const deltaLat = (Math.random() - 0.5) * 0.0003;
-              const deltaLon = (Math.random() - 0.5) * 0.0003;
-              m.setLatLng([pos.lat + deltaLat, pos.lng + deltaLon]);
-            });
-          }, 3000);
+            window.updateDriverPosition = function(lat, lon, bearing) {
+              if (!driverMarker) {
+                const driverIcon = L.divIcon({
+                  className: 'custom-icon',
+                  html: '<div id="driver-pin-el" class="driver-pin">${vehicleEmoji}</div>',
+                  iconSize: [42, 42],
+                  iconAnchor: [21, 21]
+                });
+                driverMarker = L.marker([lat, lon], { icon: driverIcon }).addTo(map);
+              } else {
+                driverMarker.setLatLng([lat, lon]);
+              }
+              const pinEl = document.getElementById('driver-pin-el');
+              if (pinEl && typeof bearing === 'number') {
+                pinEl.style.transform = 'rotate(' + bearing + 'deg)';
+              }
+            };
+          }
+        </script>
+      </body>
+      </html>
         </script>
       </body>
       </html>

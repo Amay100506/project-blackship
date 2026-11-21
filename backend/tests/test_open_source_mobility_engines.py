@@ -13,18 +13,20 @@ from app.core.open_source_mobility.motis_engine import MOTISEngine
 
 @pytest.mark.asyncio
 async def test_open_source_engines_enumeration():
-    """Verify all 4 open source engines are registered with documentation and capabilities."""
+    """Verify all mobility engines (Ola Maps, OSRM, Valhalla, GraphHopper, MOTIS) are registered."""
     statuses = mobility_orchestrator.get_engines_status()
-    assert len(statuses) == 4
+    assert len(statuses) >= 4
 
     engine_ids = {e["id"] for e in statuses}
+    assert "ola_maps" in engine_ids
     assert "osrm" in engine_ids
     assert "valhalla" in engine_ids
     assert "graphhopper" in engine_ids
     assert "motis" in engine_ids
 
-    # Check GitHub links
+    # Check documentation links
     github_links = [e["github"] for e in statuses]
+    assert "https://maps.olakrutrim.com" in github_links
     assert "https://github.com/Project-OSRM/osrm-backend" in github_links
     assert "https://github.com/valhalla/valhalla" in github_links
     assert "https://github.com/graphhopper/graphhopper" in github_links
@@ -89,9 +91,23 @@ async def test_mobility_api_endpoints():
         res_engines = await client.get("/api/v1/mobility/engines")
         assert res_engines.status_code == 200
         data_engines = res_engines.json()
-        assert len(data_engines["engines"]) == 4
+        assert len(data_engines["engines"]) >= 4
 
-        # 2. Intermodal commute planning (MOTIS)
+        # 2. Ola Maps Places Autocomplete
+        res_places = await client.get("/api/v1/mobility/places/autocomplete?input=Infosys")
+        assert res_places.status_code == 200
+        data_places = res_places.json()
+        assert data_places["status"] == "success"
+        assert "results" in data_places
+
+        # 3. Ola Maps Client Config
+        res_cfg = await client.get("/api/v1/mobility/ola-maps/config")
+        assert res_cfg.status_code == 200
+        data_cfg = res_cfg.json()
+        assert data_cfg["enabled"] is True
+        assert "style_light" in data_cfg
+
+        # 4. Intermodal commute planning (MOTIS)
         res_intermodal = await client.post(
             "/api/v1/mobility/intermodal",
             json={

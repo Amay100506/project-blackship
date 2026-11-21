@@ -1,3 +1,5 @@
+import { api } from './api';
+
 // Pan-India Location Intelligence and Routing Matrix for Black Ship Mobility
 
 export interface LocationItem {
@@ -221,7 +223,7 @@ export function calculateFares(distanceKm: number): VehicleEstimate[] {
   ];
 }
 
-// Fuzzy search across places
+// Fuzzy search across places (Synchronous local fallback)
 export function searchPanIndiaPlaces(query: string, cityFilter?: string): LocationItem[] {
   const trimmed = query.trim().toLowerCase();
   let pool = PAN_INDIA_LOCATIONS;
@@ -238,6 +240,41 @@ export function searchPanIndiaPlaces(query: string, cityFilter?: string): Locati
       loc.city.toLowerCase().includes(trimmed) ||
       loc.state.toLowerCase().includes(trimmed)
   );
+}
+
+// Live Online Search powered by Ola Maps Places Autocomplete API
+export async function searchPanIndiaPlacesAsync(query: string, cityFilter?: string): Promise<LocationItem[]> {
+  const local = searchPanIndiaPlaces(query, cityFilter);
+  const trimmed = query.trim();
+  if (!trimmed || trimmed.length < 2) {
+    return local;
+  }
+
+  try {
+    const olaResults = await api.searchPlacesOlaMaps(trimmed);
+    if (olaResults && olaResults.length > 0) {
+      const converted: LocationItem[] = olaResults
+        .filter((p: any) => p.latitude && p.longitude)
+        .map((p: any, idx: number) => ({
+          id: p.place_id || `ola-place-${idx}`,
+          name: p.main_text || p.description,
+          address: p.secondary_text || p.description,
+          city: cityFilter || 'India',
+          state: 'India',
+          category: 'popular' as const,
+          latitude: Number(p.latitude),
+          longitude: Number(p.longitude),
+        }));
+
+      if (converted.length > 0) {
+        return converted;
+      }
+    }
+  } catch (err) {
+    // Fall back to offline curated list
+  }
+
+  return local;
 }
 
 // Generate realistic intermediate coordinates for smooth map polylines

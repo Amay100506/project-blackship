@@ -523,6 +523,77 @@ class ApiService {
       };
     }
   }
+
+  // Ola Maps Enterprise Suite
+  async searchPlacesOlaMaps(query: string, lat?: number, lng?: number): Promise<any[]> {
+    try {
+      const params = new URLSearchParams({ input: query });
+      if (lat !== undefined && lng !== undefined) {
+        params.append('lat', String(lat));
+        params.append('lng', String(lng));
+      }
+      const res = await this.request<any>(`/mobility/places/autocomplete?${params.toString()}`);
+      return res.results || [];
+    } catch {
+      // Direct client fallback to Ola Maps if backend offline
+      try {
+        const apiKey = 'SU7P5QvBqSycIUR9bqt0sJ8QsofxHYcBq43BiRQf';
+        const url = `https://api.olamaps.io/places/v1/autocomplete?input=${encodeURIComponent(query)}&api_key=${apiKey}`;
+        const fetchRes = await fetch(url);
+        if (fetchRes.ok) {
+          const data = await fetchRes.json();
+          return (data.predictions || []).map((p: any) => ({
+            place_id: p.place_id,
+            description: p.description,
+            main_text: p.structured_formatting?.main_text || p.description,
+            secondary_text: p.structured_formatting?.secondary_text || '',
+            latitude: p.geometry?.location?.lat,
+            longitude: p.geometry?.location?.lng,
+            types: p.types || [],
+          }));
+        }
+      } catch {}
+      return [];
+    }
+  }
+
+  async reverseGeocodeOlaMaps(lat: number, lng: number): Promise<any> {
+    try {
+      return await this.request<any>(`/mobility/places/reverse-geocode?lat=${lat}&lng=${lng}`);
+    } catch {
+      return null;
+    }
+  }
+
+  async getOlaMapsRoute(originLat: number, originLng: number, destLat: number, destLng: number, vehicle = 'cab'): Promise<any> {
+    try {
+      return await this.request<any>('/mobility/route', {
+        method: 'POST',
+        body: JSON.stringify({
+          origin_lat: originLat,
+          origin_lng: originLng,
+          dest_lat: destLat,
+          dest_lng: destLng,
+          vehicle_category: vehicle,
+        }),
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async getOlaMapsClientConfig(): Promise<any> {
+    try {
+      return await this.request<any>('/mobility/ola-maps/config');
+    } catch {
+      return {
+        enabled: true,
+        api_key: 'SU7P5QvBqSycIUR9bqt0sJ8QsofxHYcBq43BiRQf',
+        style_light: 'https://api.olamaps.io/tiles/vector/v1/styles/default-light-standard/style.json?api_key=SU7P5QvBqSycIUR9bqt0sJ8QsofxHYcBq43BiRQf',
+        provider: 'Ola Krutrim Maps',
+      };
+    }
+  }
 }
 
 export const api = new ApiService();

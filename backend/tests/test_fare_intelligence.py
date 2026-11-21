@@ -88,10 +88,11 @@ async def test_provider_statuses_endpoint():
         assert "ola" in provider_map
         assert "rapido" in provider_map
 
-        # By default in dev without API keys, is_available is False (indicative mode)
-        for s in statuses:
-            assert s["is_available"] is False
-            assert "Pending" in s["status_reason"] or "Rate-Card" in s["status_reason"]
+        # Uber and Rapido are in indicative mode, Ola has API key configured
+        assert provider_map["uber"]["is_available"] is False
+        assert provider_map["rapido"]["is_available"] is False
+        assert provider_map["ola"]["is_available"] is True
+        assert provider_map["ola"]["auth_mode"] == "api_key"
 
 
 @pytest.mark.asyncio
