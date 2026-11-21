@@ -80,6 +80,7 @@ class ApiService {
     vehicle_category: string;
     departure_time: string;
     flexible_minutes?: number;
+    is_women_only?: boolean;
     notes?: string;
   }): Promise<Journey> {
     return this.request<Journey>('/journeys', {
@@ -209,6 +210,38 @@ class ApiService {
       method: 'POST',
       body: JSON.stringify({ invite_code: inviteCode }),
     });
+  }
+
+  // Smart Corridor Hubs
+  async getCorridorHubs(params?: { corridor?: string; near_lat?: number; near_lng?: number; radius_km?: number }) {
+    const q = new URLSearchParams();
+    if (params?.corridor) q.append('corridor', params.corridor);
+    if (params?.near_lat) q.append('near_lat', params.near_lat.toString());
+    if (params?.near_lng) q.append('near_lng', params.near_lng.toString());
+    if (params?.radius_km) q.append('radius_km', params.radius_km.toString());
+    return this.request<any[]>(`/corridors/hubs?${q.toString()}`);
+  }
+
+  // Emergency Live Web Trip Tracking
+  async shareTrip(journeyId: string) {
+    return this.request<{
+      status: string;
+      tracking_token: string;
+      tracking_url: string;
+      expires_in_hours: number;
+      message: string;
+    }>(`/safety/share-trip/${journeyId}`, {
+      method: 'POST',
+    });
+  }
+
+  // Ride Radar with Women-Only Filter
+  async getRadarJourneys(lat: number, lng: number, options?: { radius_km?: number; vehicle_category?: string; women_only?: boolean }) {
+    const q = new URLSearchParams({ lat: lat.toString(), lng: lng.toString() });
+    if (options?.radius_km) q.append('radius_km', options.radius_km.toString());
+    if (options?.vehicle_category) q.append('vehicle_category', options.vehicle_category);
+    if (options?.women_only !== undefined) q.append('women_only', options.women_only.toString());
+    return this.request<any[]>(`/journeys/radar?${q.toString()}`);
   }
 }
 

@@ -36,10 +36,12 @@ async def explore_ride_radar(
     radius_km: float = Query(10.0, ge=0.5, le=50.0, description="Search radius in km"),
     vehicle_category: Optional[str] = Query(None, description="Optional vehicle category filter"),
     time_window_minutes: int = Query(60, ge=5, le=240, description="Max minutes until departure"),
+    women_only: Optional[bool] = Query(None, description="Filter exclusively for Women-Only safe commutes"),
     user: User = Depends(get_current_db_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Ride Radar: Discover nearby published journeys with privacy-preserving approximate locations."""
+    u_gender = getattr(user.gender, "value", str(user.gender)) if user.gender else None
     return await list_radar_journeys(
         db=db,
         lat=lat,
@@ -48,6 +50,8 @@ async def explore_ride_radar(
         vehicle_category=vehicle_category,
         time_window_minutes=time_window_minutes,
         exclude_user_id=user.id,
+        women_only=women_only,
+        current_user_gender=u_gender,
     )
 
 

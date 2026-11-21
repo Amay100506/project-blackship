@@ -13,10 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.models.journey import Journey, JourneyStatusEnum
-from app.models.user import User
+from app.models.user import GenderEnum, User
 from app.schemas.journey import JourneyCreate, JourneyUpdate
 from app.utils.maps import get_route_geometry
 from app.utils.geo import haversine
+from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -67,6 +68,14 @@ async def create_journey(
 
     solo_fare = settings.BASE_FARE_INR + route_distance_km * settings.PER_KM_RATE_INR
 
+    if data.is_women_only:
+        user_gender = getattr(user.gender, "value", str(user.gender)) if user.gender else None
+        if user_gender != GenderEnum.female.value:
+            raise HTTPException(
+                status_code=400,
+                detail="Women-only commute mode is strictly available for female commuters."
+            )
+
     journey = Journey(
         user_id=user.id,
         pickup_lat=data.pickup_lat,
@@ -84,6 +93,7 @@ async def create_journey(
         seats_available=data.seats_available,
         departure_time=data.departure_time,
         flexible_minutes=data.flexible_minutes,
+        is_women_only=data.is_women_only,
         notes=data.notes,
         solo_fare_estimate_inr=solo_fare,
     )
@@ -144,6 +154,8 @@ async def list_radar_journeys(
     vehicle_category: Optional[str] = None,
     time_window_minutes: int = 60,
     exclude_user_id: Optional[uuid.UUID] = None,
+    women_only: Optional[bool] = None,
+    current_user_gender: Optional[str] = None,
 ) -> List[dict]:
     """Retrieve nearby pending journeys with privacy-preserving approximate locations (Module 4: Ride Radar)."""
     import hashlib
@@ -169,6 +181,11 @@ async def list_radar_journeys(
         stmt = stmt.where(Journey.user_id != exclude_user_id)
     if vehicle_category:
         stmt = stmt.where(Journey.vehicle_category == vehicle_category)
+    if women_only is True:
+        stmt = stmt.where(Journey.is_women_only == True)  # noqa: E712
+    if current_user_gender and current_user_gender.lower() == "male":
+        # Safety/privacy safeguard: male users cannot see or browse women-only journeys
+        stmt = stmt.where(Journey.is_women_only == False)  # noqa: E712
 
     res = await db.execute(stmt)
     journeys = res.scalars().all()
@@ -205,6 +222,7 @@ async def list_radar_journeys(
             "seats_available": j.seats_available,
             "departure_time": j.departure_time,
             "flexible_minutes": j.flexible_minutes,
+            "is_women_only": j.is_women_only,
             "estimated_shared_fare_inr": shared,
             "estimated_savings_inr": savings,
             "user_name_alias": alias,

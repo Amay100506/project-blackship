@@ -8,6 +8,7 @@ from datetime import datetime
 
 from geoalchemy2 import Geography
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Enum,
     Float,
@@ -74,6 +75,7 @@ class Journey(Base):
     seats_available: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     departure_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     flexible_minutes: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    is_women_only: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
 
     # ── Status / meta ─────────────────────────────────────────────────────────
     status: Mapped[JourneyStatusEnum] = mapped_column(

@@ -23,6 +23,7 @@ class JourneyCreate(BaseModel):
     seats_available: int = Field(1, ge=1, le=6)
     departure_time: datetime
     flexible_minutes: int = Field(10, ge=0, le=60)
+    is_women_only: bool = False
     notes: Optional[str] = None
 
 
@@ -44,6 +45,7 @@ class RadarJourneyItem(BaseModel):
     seats_available: int
     departure_time: datetime
     flexible_minutes: int
+    is_women_only: bool = False
     estimated_shared_fare_inr: float
     estimated_savings_inr: float
     user_name_alias: str
@@ -65,6 +67,7 @@ class JourneyResponse(BaseModel):
     seats_available: int
     departure_time: datetime
     flexible_minutes: int
+    is_women_only: bool = False
     status: JourneyStatusEnum
     notes: Optional[str] = None
     route_distance_km: Optional[float] = None

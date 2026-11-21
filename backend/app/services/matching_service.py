@@ -142,6 +142,19 @@ def evaluate_journey_pair(
     if journey_a.seats_available < 1 or journey_b.seats_available < 1:
         return MatchEvaluationResult(False, rejection_reason="No seat capacity available")
 
+    # ── HARD FILTER: Women-only safety constraint ────────────────────────────
+    is_wo_a = getattr(journey_a, "is_women_only", False)
+    is_wo_b = getattr(journey_b, "is_women_only", False)
+    if is_wo_a or is_wo_b:
+        gender_a = getattr(journey_a.user, "gender", None) if getattr(journey_a, "user", None) else None
+        gender_b = getattr(journey_b.user, "gender", None) if getattr(journey_b, "user", None) else None
+        g_val_a = getattr(gender_a, "value", str(gender_a)) if gender_a else None
+        g_val_b = getattr(gender_b, "value", str(gender_b)) if gender_b else None
+        if g_val_a != "female" or g_val_b != "female":
+            return MatchEvaluationResult(
+                False, rejection_reason="Women-only safety constraint: both commuters must be verified female."
+            )
+
     # ── HARD FILTER 3: Time window compatibility ─────────────────────────────
     time_diff_sec = abs((journey_a.departure_time - journey_b.departure_time).total_seconds())
     time_gap_min = time_diff_sec / 60.0

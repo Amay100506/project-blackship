@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import json
+import secrets
 import uuid
-from typing import Any, Dict
+from datetime import datetime, timezone
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.routers.users import get_current_db_user
 from app.core.database import get_db
+from app.core.redis_client import redis_client
+from app.models.journey import Journey
 from app.models.user import User
 from app.schemas.schemas import (
     RatingCreate,
@@ -21,6 +27,9 @@ from app.schemas.schemas import (
 from app.services.safety_service import SafetyService
 
 router = APIRouter(prefix="/safety", tags=["safety"])
+
+# In-memory tracking session store as fallback
+_LOCAL_TRACKING_STORE: Dict[str, Dict[str, Any]] = {}
 
 
 @router.post("/ratings", response_model=RatingResponse, status_code=status.HTTP_201_CREATED)
@@ -93,3 +102,108 @@ async def trigger_emergency_sos(
         lat=payload.lat or 18.5204,
         lng=payload.lng or 73.8567,
     )
+
+
+@router.post("/share-trip/{journey_id}")
+async def create_shareable_live_trip_link(
+    journey_id: uuid.UUID,
+    user: User = Depends(get_current_db_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Generate a secure, open web link for friends and family to track this trip live without an account."""
+    res = await db.execute(select(Journey).where(Journey.id == journey_id))
+    journey = res.scalar_one_or_none()
+    if not journey:
+        raise HTTPException(status_code=404, detail="Journey not found")
+    if journey.user_id != user.id:
+        raise HTTPException(status_code=403, detail="Only the journey owner can generate a tracking link")
+
+    token = secrets.token_urlsafe(12)
+    track_data = {
+        "token": token,
+        "journey_id": str(journey.id),
+        "commuter_name": user.name.split()[0] if user.name else "Commuter",
+        "commuter_verified": user.is_verified,
+        "phone_masked": user.phone[:3] + "••••" + user.phone[-3:] if len(user.phone) >= 7 else "••••••",
+        "vehicle_category": getattr(journey.vehicle_category, "value", str(journey.vehicle_category)),
+        "pickup_address": journey.pickup_address or "Pickup Location",
+        "pickup_lat": journey.pickup_lat,
+        "pickup_lng": journey.pickup_lng,
+        "destination_address": journey.destination_address or "Destination Location",
+        "destination_lat": journey.destination_lat,
+        "destination_lng": journey.destination_lng,
+        "current_lat": journey.pickup_lat,
+        "current_lng": journey.pickup_lng,
+        "status": getattr(journey.status, "value", str(journey.status)),
+        "is_women_only": journey.is_women_only,
+        "distance_km": journey.route_distance_km or 8.0,
+        "duration_min": journey.route_duration_min or 25.0,
+        "departure_time": journey.departure_time.isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    _LOCAL_TRACKING_STORE[token] = track_data
+    try:
+        await redis_client.set(f"trip_track:{token}", json.dumps(track_data), ex=21600)  # 6 hours
+    except Exception:
+        pass
+
+    return {
+        "status": "success",
+        "tracking_token": token,
+        "tracking_url": f"/track/{token}",
+        "expires_in_hours": 6,
+        "message": "Live trip sharing activated. Anyone with this link can track your route and location.",
+    }
+
+
+@router.get("/track/{token}/live")
+async def get_live_tracking_data(token: str) -> Dict[str, Any]:
+    """Public unauthenticated endpoint returning real-time coordinates and route for a shared trip link."""
+    # Check local store first
+    data = _LOCAL_TRACKING_STORE.get(token)
+    if not data:
+        try:
+            cached = await redis_client.get(f"trip_track:{token}")
+            if cached:
+                data = json.loads(cached)
+                _LOCAL_TRACKING_STORE[token] = data
+        except Exception:
+            pass
+
+    if not data:
+        raise HTTPException(status_code=404, detail="Shared trip tracking link expired or invalid.")
+
+    return data
+
+
+@router.post("/track/{token}/location")
+async def update_live_tracking_location(
+    token: str,
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+) -> Dict[str, Any]:
+    """Update vehicle live coordinates for a shared trip tracking session."""
+    data = _LOCAL_TRACKING_STORE.get(token)
+    if not data:
+        try:
+            cached = await redis_client.get(f"trip_track:{token}")
+            if cached:
+                data = json.loads(cached)
+        except Exception:
+            pass
+
+    if not data:
+        raise HTTPException(status_code=404, detail="Tracking token not found")
+
+    data["current_lat"] = lat
+    data["current_lng"] = lng
+    data["last_updated"] = datetime.now(timezone.utc).isoformat()
+    _LOCAL_TRACKING_STORE[token] = data
+
+    try:
+        await redis_client.set(f"trip_track:{token}", json.dumps(data), ex=21600)
+    except Exception:
+        pass
+
+    return {"status": "updated", "current_lat": lat, "current_lng": lng}
