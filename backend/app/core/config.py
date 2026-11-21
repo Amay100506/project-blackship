@@ -76,6 +76,13 @@ class Settings(BaseSettings):
     BASE_FARE_INR: float = 25.0
     PER_KM_RATE_INR: float = 12.0
 
+    # ── Mobility Partner API Credentials (Backend Only - Never exposed to client)
+    UBER_CLIENT_ID: str = ""
+    UBER_CLIENT_SECRET: str = ""
+    UBER_SERVER_TOKEN: str = ""
+    OLA_API_KEY: str = ""
+    RAPIDO_API_KEY: str = ""
+
     # ── CORS ───────────────────────────────────────────────────────────────────
     ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:8081"
 

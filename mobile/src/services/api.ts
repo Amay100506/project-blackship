@@ -8,6 +8,9 @@ import {
   ChatMessage,
   SavingsData,
   Community,
+  FareIntelligenceRequest,
+  FareIntelligenceResponse,
+  ProviderStatusInfo,
 } from '../types';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
@@ -242,6 +245,236 @@ class ApiService {
     if (options?.vehicle_category) q.append('vehicle_category', options.vehicle_category);
     if (options?.women_only !== undefined) q.append('women_only', options.women_only.toString());
     return this.request<any[]>(`/journeys/radar?${q.toString()}`);
+  }
+
+  // Smart Fare Intelligence (Multi-Provider Route & Fare Quotes)
+  async getFareIntelligenceQuotes(
+    data: FareIntelligenceRequest,
+    forceRefresh = false
+  ): Promise<FareIntelligenceResponse> {
+    const q = forceRefresh ? '?force_refresh=true' : '';
+    try {
+      return await this.request<FareIntelligenceResponse>(`/fare-intelligence/quotes${q}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    } catch (err: any) {
+      console.log('[API] Using client-side City Rate-Card Fare Intelligence engine:', err.message);
+      // Client-side fallback adhering to exact same rules
+      const lat1 = data.pickup_lat;
+      const lon1 = data.pickup_lng;
+      const lat2 = data.dropoff_lat;
+      const lon2 = data.dropoff_lng;
+      const rad = (deg: number) => (deg * Math.PI) / 180;
+      const dLat = rad(lat2 - lat1);
+      const dLon = rad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const directDist = 6371 * c;
+      const roadDist = Math.max(0.5, Number((directDist * 1.28).toFixed(1)));
+      const durationMins = Math.max(3, Math.round(roadDist * 2.5));
+
+      const now = new Date().toISOString();
+      const disclaimer =
+        'Indicative estimate based on local city rate cards. Official partner API integration pending authorization.';
+
+      // Compute rate card tiers
+      const autoMin = Math.round(25 + Math.max(0, roadDist - 1.5) * 17);
+      const autoMax = Math.round(autoMin * 1.1);
+
+      const cabMin = Math.round(65 + Math.max(0, roadDist - 3.0) * 15 + durationMins * 1.5);
+      const cabMax = Math.round(cabMin * 1.12);
+
+      const bikeMin = Math.round(20 + Math.max(0, roadDist - 2.0) * 8.5);
+      const bikeMax = Math.round(bikeMin * 1.08);
+
+      const quotes: any[] = [
+        // Uber
+        {
+          provider_id: 'uber',
+          provider_name: 'Uber',
+          vehicle_category: 'cab',
+          tier_name: 'Uber Go (Hatchback)',
+          fare_min: cabMin,
+          fare_max: cabMax,
+          fare_display: `₹${cabMin} - ₹${cabMax}`,
+          currency: 'INR',
+          eta_minutes: 4,
+          is_verified_quote: false,
+          data_source: 'indicative_city_rate_card',
+          quote_timestamp: now,
+          disclaimer,
+          deep_link_url: `https://m.uber.com/ul/?action=setPickup&pickup[latitude]=${lat1}&pickup[longitude]=${lon1}&dropoff[latitude]=${lat2}&dropoff[longitude]=${lon2}`,
+        },
+        {
+          provider_id: 'uber',
+          provider_name: 'Uber',
+          vehicle_category: 'auto',
+          tier_name: 'Uber Auto',
+          fare_min: autoMin,
+          fare_max: autoMax,
+          fare_display: `₹${autoMin} - ₹${autoMax}`,
+          currency: 'INR',
+          eta_minutes: 3,
+          is_verified_quote: false,
+          data_source: 'indicative_city_rate_card',
+          quote_timestamp: now,
+          disclaimer,
+          deep_link_url: `https://m.uber.com/ul/?action=setPickup&pickup[latitude]=${lat1}&pickup[longitude]=${lon1}&dropoff[latitude]=${lat2}&dropoff[longitude]=${lon2}`,
+        },
+        {
+          provider_id: 'uber',
+          provider_name: 'Uber',
+          vehicle_category: 'bike',
+          tier_name: 'Uber Moto',
+          fare_min: bikeMin,
+          fare_max: bikeMax,
+          fare_display: `₹${bikeMin} - ₹${bikeMax}`,
+          currency: 'INR',
+          eta_minutes: 2,
+          is_verified_quote: false,
+          data_source: 'indicative_city_rate_card',
+          quote_timestamp: now,
+          disclaimer,
+          deep_link_url: `https://m.uber.com/ul/?action=setPickup&pickup[latitude]=${lat1}&pickup[longitude]=${lon1}&dropoff[latitude]=${lat2}&dropoff[longitude]=${lon2}`,
+        },
+        // Ola
+        {
+          provider_id: 'ola',
+          provider_name: 'Ola',
+          vehicle_category: 'cab',
+          tier_name: 'Ola Mini',
+          fare_min: cabMin - 5,
+          fare_max: cabMax - 2,
+          fare_display: `₹${cabMin - 5} - ₹${cabMax - 2}`,
+          currency: 'INR',
+          eta_minutes: 4,
+          is_verified_quote: false,
+          data_source: 'indicative_city_rate_card',
+          quote_timestamp: now,
+          disclaimer,
+          deep_link_url: `https://book.olacabs.com/?lat=${lat1}&lng=${lon1}&drop_lat=${lat2}&drop_lng=${lon2}`,
+        },
+        {
+          provider_id: 'ola',
+          provider_name: 'Ola',
+          vehicle_category: 'auto',
+          tier_name: 'Ola Auto',
+          fare_min: autoMin,
+          fare_max: autoMax,
+          fare_display: `₹${autoMin} - ₹${autoMax}`,
+          currency: 'INR',
+          eta_minutes: 3,
+          is_verified_quote: false,
+          data_source: 'indicative_city_rate_card',
+          quote_timestamp: now,
+          disclaimer,
+          deep_link_url: `https://book.olacabs.com/?lat=${lat1}&lng=${lon1}&drop_lat=${lat2}&drop_lng=${lon2}`,
+        },
+        {
+          provider_id: 'ola',
+          provider_name: 'Ola',
+          vehicle_category: 'bike',
+          tier_name: 'Ola Bike',
+          fare_min: bikeMin,
+          fare_max: bikeMax,
+          fare_display: `₹${bikeMin} - ₹${bikeMax}`,
+          currency: 'INR',
+          eta_minutes: 3,
+          is_verified_quote: false,
+          data_source: 'indicative_city_rate_card',
+          quote_timestamp: now,
+          disclaimer,
+          deep_link_url: `https://book.olacabs.com/?lat=${lat1}&lng=${lon1}&drop_lat=${lat2}&drop_lng=${lon2}`,
+        },
+        // Rapido
+        {
+          provider_id: 'rapido',
+          provider_name: 'Rapido',
+          vehicle_category: 'bike',
+          tier_name: 'Rapido Bike Taxi',
+          fare_min: Math.round(bikeMin * 0.95),
+          fare_max: Math.round(bikeMax * 0.95),
+          fare_display: `₹${Math.round(bikeMin * 0.95)} - ₹${Math.round(bikeMax * 0.95)}`,
+          currency: 'INR',
+          eta_minutes: 2,
+          is_verified_quote: false,
+          data_source: 'indicative_city_rate_card',
+          quote_timestamp: now,
+          disclaimer,
+          deep_link_url: `https://rapido.bike/ride?pickup_lat=${lat1}&pickup_lng=${lon1}&drop_lat=${lat2}&drop_lng=${lon2}`,
+        },
+        {
+          provider_id: 'rapido',
+          provider_name: 'Rapido',
+          vehicle_category: 'auto',
+          tier_name: 'Rapido Auto',
+          fare_min: autoMin,
+          fare_max: autoMax,
+          fare_display: `₹${autoMin} - ₹${autoMax}`,
+          currency: 'INR',
+          eta_minutes: 3,
+          is_verified_quote: false,
+          data_source: 'indicative_city_rate_card',
+          quote_timestamp: now,
+          disclaimer,
+          deep_link_url: `https://rapido.bike/ride?pickup_lat=${lat1}&pickup_lng=${lon1}&drop_lat=${lat2}&drop_lng=${lon2}`,
+        },
+      ];
+
+      const soloAvg = Math.round((cabMin + autoMin) / 2);
+      const sharedFare = Math.round(soloAvg * 0.42);
+      const savingsInr = soloAvg - sharedFare;
+      const savingsPct = Math.round((savingsInr / soloAvg) * 100);
+
+      return {
+        route_distance_km: roadDist,
+        route_duration_minutes: durationMins,
+        pickup_address: data.pickup_address,
+        dropoff_address: data.dropoff_address,
+        city: data.city || 'Pune',
+        quotes,
+        white_ship_shared: {
+          shared_fare_per_person: sharedFare,
+          solo_market_benchmark: soloAvg,
+          potential_savings_inr: savingsInr,
+          potential_savings_pct: savingsPct,
+          available_pool_seats: 2,
+        },
+        provider_statuses: [
+          {
+            provider_id: 'uber',
+            provider_name: 'Uber',
+            is_available: false,
+            status_reason: 'Official Partner API authorization pending. Displaying City Rate-Card Estimate.',
+            auth_mode: 'server_token',
+          },
+          {
+            provider_id: 'ola',
+            provider_name: 'Ola',
+            is_available: false,
+            status_reason: 'Official Partner API authorization pending. Displaying City Rate-Card Estimate.',
+            auth_mode: 'api_key',
+          },
+          {
+            provider_id: 'rapido',
+            provider_name: 'Rapido',
+            is_available: false,
+            status_reason: 'Official Partner API authorization pending. Displaying City Rate-Card Estimate.',
+            auth_mode: 'api_key',
+          },
+        ],
+        retrieval_timestamp: now,
+        legal_disclaimer:
+          'All provider fares displayed are indicative estimates computed using local transport authority rate cards. My White Ship does not scrape third-party applications.',
+      };
+    }
+  }
+
+  async getMobilityProviders(): Promise<ProviderStatusInfo[]> {
+    return this.request<ProviderStatusInfo[]>('/fare-intelligence/providers');
   }
 }
 

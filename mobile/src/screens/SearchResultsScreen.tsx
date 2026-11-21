@@ -128,6 +128,14 @@ export const SearchResultsScreen = ({ navigation, route }: any) => {
         title="Shared Rides"
         subtitle={`${selectedCity.name} Commute Corridor`}
         onBack={() => navigation.goBack()}
+        rightAction={
+          <TouchableOpacity
+            style={[styles.fareIntelPill, { backgroundColor: '#F0EBFF', borderColor: colors.primary }]}
+            onPress={() => navigation.navigate('FareIntelligence')}
+          >
+            <Text style={[styles.fareIntelPillText, { color: colors.primary }]}>📊 Fare Intel</Text>
+          </TouchableOpacity>
+        }
       />
 
       {/* FILTER TABS: NOW / LATER / SCHEDULED */}
@@ -375,6 +383,16 @@ const styles = StyleSheet.create({
   },
   timeText: {
     fontSize: 12,
+    fontWeight: '700',
+  },
+  fareIntelPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  fareIntelPillText: {
+    fontSize: 11,
     fontWeight: '700',
   },
 });

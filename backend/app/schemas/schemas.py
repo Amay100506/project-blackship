@@ -313,6 +313,65 @@ class AuthResponse(BaseModel):
     token: Optional[str] = None
 
 
+# ── Smart Fare Intelligence ───────────────────────────────────────────────────
+
+class FareIntelligenceRequest(BaseModel):
+    pickup_lat: float
+    pickup_lng: float
+    pickup_address: str
+    dropoff_lat: float
+    dropoff_lng: float
+    dropoff_address: str
+    city: Optional[str] = "Pune"
+    vehicle_category: Optional[str] = None  # None for all, or 'bike', 'auto', 'cab'
+
+
+class ProviderFareQuote(BaseModel):
+    provider_id: str  # "uber", "ola", "rapido"
+    provider_name: str  # "Uber", "Ola", "Rapido"
+    vehicle_category: str  # "bike", "auto", "cab"
+    tier_name: str  # "Uber Go", "Ola Prime", "Rapido Bike", etc.
+    fare_min: float
+    fare_max: float
+    fare_display: str  # "₹180 - ₹210" or "₹95"
+    currency: str = "INR"
+    eta_minutes: int
+    is_verified_quote: bool  # True only if returned by official partner API
+    data_source: str  # "verified_partner_api" or "indicative_city_rate_card"
+    quote_timestamp: datetime
+    disclaimer: str
+    deep_link_url: Optional[str] = None
+
+
+class MyWhiteShipSharedEstimate(BaseModel):
+    shared_fare_per_person: float
+    solo_market_benchmark: float
+    potential_savings_inr: float
+    potential_savings_pct: float
+    available_pool_seats: int
+
+
+class ProviderStatusInfo(BaseModel):
+    provider_id: str
+    provider_name: str
+    is_available: bool
+    status_reason: str
+    auth_mode: str
+
+
+class FareIntelligenceResponse(BaseModel):
+    route_distance_km: float
+    route_duration_minutes: int
+    pickup_address: str
+    dropoff_address: str
+    city: str
+    quotes: list[ProviderFareQuote]
+    white_ship_shared: MyWhiteShipSharedEstimate
+    provider_statuses: list[ProviderStatusInfo]
+    retrieval_timestamp: datetime
+    legal_disclaimer: str
+
+
 # avoid circular — import at bottom
 from app.schemas.user import UserResponse  # noqa: E402
 AuthResponse.model_rebuild()

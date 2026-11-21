@@ -119,3 +119,62 @@ export interface Community {
   member_count: number;
   created_at: string;
 }
+
+// ── Smart Fare Intelligence Types ──────────────────────────────────────────
+
+export interface ProviderFareQuote {
+  provider_id: string;
+  provider_name: string;
+  vehicle_category: 'bike' | 'auto' | 'cab';
+  tier_name: string;
+  fare_min: number;
+  fare_max: number;
+  fare_display: string;
+  currency: string;
+  eta_minutes: number;
+  is_verified_quote: boolean;
+  data_source: 'verified_partner_api' | 'indicative_city_rate_card';
+  quote_timestamp: string;
+  disclaimer: string;
+  deep_link_url?: string;
+}
+
+export interface MyWhiteShipSharedEstimate {
+  shared_fare_per_person: number;
+  solo_market_benchmark: number;
+  potential_savings_inr: number;
+  potential_savings_pct: number;
+  available_pool_seats: number;
+}
+
+export interface ProviderStatusInfo {
+  provider_id: string;
+  provider_name: string;
+  is_available: boolean;
+  status_reason: string;
+  auth_mode: string;
+}
+
+export interface FareIntelligenceResponse {
+  route_distance_km: number;
+  route_duration_minutes: number;
+  pickup_address: string;
+  dropoff_address: string;
+  city: string;
+  quotes: ProviderFareQuote[];
+  white_ship_shared: MyWhiteShipSharedEstimate;
+  provider_statuses: ProviderStatusInfo[];
+  retrieval_timestamp: string;
+  legal_disclaimer: string;
+}
+
+export interface FareIntelligenceRequest {
+  pickup_lat: number;
+  pickup_lng: number;
+  pickup_address: string;
+  dropoff_lat: number;
+  dropoff_lng: number;
+  dropoff_address: string;
+  city?: string;
+  vehicle_category?: string;
+}

@@ -11,6 +11,7 @@ from app.api.v1.routers.communities import router as communities_router
 from app.api.v1.routers.commutes import router as commutes_router
 from app.api.v1.routers.corridors import router as corridors_router
 from app.api.v1.routers.fare import router as fare_router
+from app.api.v1.routers.fare_intelligence import router as fare_intelligence_router
 from app.api.v1.routers.groups import router as groups_router
 from app.api.v1.routers.journeys import router as journeys_router
 from app.api.v1.routers.matches import router as matches_router
@@ -27,6 +28,7 @@ api_v1_router.include_router(journeys_router)
 api_v1_router.include_router(matches_router)
 api_v1_router.include_router(groups_router)
 api_v1_router.include_router(fare_router)
+api_v1_router.include_router(fare_intelligence_router)
 api_v1_router.include_router(chat_router)
 api_v1_router.include_router(safety_router)
 api_v1_router.include_router(savings_router)

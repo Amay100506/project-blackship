@@ -417,6 +417,33 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           })}
         </View>
 
+        {/* SMART FARE INTELLIGENCE BANNER */}
+        <TouchableOpacity
+          style={[styles.fareIntelBanner, { backgroundColor: '#F0EBFF', borderColor: '#D3C4F8' }]}
+          onPress={() => navigation.navigate('FareIntelligence')}
+          activeOpacity={0.8}
+        >
+          <View style={styles.fareIntelLeftGroup}>
+            <View style={[styles.fareIntelIconWrap, { backgroundColor: colors.primary }]}>
+              <Text style={{ fontSize: 16 }}>📊</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={styles.fareIntelTitleRow}>
+                <Text style={[styles.fareIntelTitleText, { color: colors.primary }]}>
+                  Smart Fare Intelligence
+                </Text>
+                <View style={[styles.intelPill, { backgroundColor: '#E8FAF2' }]}>
+                  <Text style={[styles.intelPillText, { color: colors.success }]}>Uber • Ola • Rapido</Text>
+                </View>
+              </View>
+              <Text style={[styles.fareIntelSubText, { color: colors.textSecondary }]}>
+                Compare multi-provider market fares against My White Ship savings
+              </Text>
+            </View>
+          </View>
+          <Text style={[styles.fareIntelChevron, { color: colors.primary }]}>➔</Text>
+        </TouchableOpacity>
+
         {/* 6. PRIMARY SEARCH / BOOK ACTION BUTTON */}
         <View style={styles.bottomActionBox}>
           <Button
@@ -990,5 +1017,54 @@ const styles = StyleSheet.create({
   resultPlaceAddr: {
     fontSize: 12,
     marginTop: 2,
+  },
+  fareIntelBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: SPACING.md,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1.5,
+    marginTop: SPACING.md,
+  },
+  fareIntelLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 10,
+  },
+  fareIntelIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  fareIntelTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  fareIntelTitleText: {
+    fontSize: 13,
+    fontWeight: '800',
+    marginRight: 6,
+  },
+  intelPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+  },
+  intelPillText: {
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  fareIntelSubText: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  fareIntelChevron: {
+    fontSize: 16,
+    fontWeight: '700',
   },
 });
