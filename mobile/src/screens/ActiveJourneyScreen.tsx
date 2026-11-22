@@ -44,12 +44,33 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
   const [trackingSource, setTrackingSource] = useState<'device_gps' | 'simulation'>('device_gps');
   const [gpsLocked, setGpsLocked] = useState(false);
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
+  const [isRoadSnapped, setIsRoadSnapped] = useState(false);
 
   const [etaRemaining, setEtaRemaining] = useState(tripEtaMinutes || 18);
   const [distRemaining, setDistRemaining] = useState(tripDistanceKm || 7.2);
   const [liveSpeed, setLiveSpeed] = useState(0);
   const [tripProgressPct, setTripProgressPct] = useState(0);
   const [tripPhase, setTripPhase] = useState<'approaching' | 'riding' | 'arrived'>('approaching');
+
+  // Uber Turn-by-Turn Navigation HUD State
+  const [currentManeuver, setCurrentManeuver] = useState<{
+    type: 'straight' | 'turn-right' | 'turn-left' | 'uturn' | 'arriving';
+    icon: string;
+    instruction: string;
+    distanceMeters: number;
+    nextStreetName: string;
+  }>({
+    type: 'straight',
+    icon: '⬆️',
+    instruction: 'Head towards destination corridor',
+    distanceMeters: 300,
+    nextStreetName: dropoffLocation?.name || 'Main IT Corridor',
+  });
+
+  // Uber RideCheck Sudden Halt / Crash Safety Alert
+  const [rideCheckVisible, setRideCheckVisible] = useState(false);
+  const [haltCounter, setHaltCounter] = useState(0);
+
   const [driverCoord, setDriverCoord] = useState<MapCoordinate>({
     latitude: activeDriver?.currentLat || pickupLocation.latitude - 0.004,
     longitude: activeDriver?.currentLng || pickupLocation.longitude - 0.003,
@@ -81,26 +102,60 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
             setLiveSpeed(loc.speedKmh);
             setUserLiveLocation(loc);
 
+            // 1. Uber-Grade GPS Road-Snapping (Map Matching / Orthogonal Projection)
+            const snapped = deviceLocationService.snapToRoute(
+              { latitude: loc.latitude, longitude: loc.longitude },
+              routePoints,
+              55
+            );
+            setIsRoadSnapped(snapped.isSnapped);
+
+            const displayLat = snapped.isSnapped ? snapped.latitude : loc.latitude;
+            const displayLng = snapped.isSnapped ? snapped.longitude : loc.longitude;
+            const displayHeading = snapped.isSnapped ? snapped.heading : (loc.heading ?? 0);
+
             setDriverCoord({
-              latitude: loc.latitude,
-              longitude: loc.longitude,
-              bearing: loc.heading ?? 0,
+              latitude: displayLat,
+              longitude: displayLng,
+              bearing: displayHeading,
               speed: loc.speedKmh,
             });
 
+            // 2. Uber Turn-by-Turn Maneuver Instruction Update
+            const maneuver = deviceLocationService.getManeuverInstruction(
+              { latitude: loc.latitude, longitude: loc.longitude },
+              routePoints,
+              dropoffLocation?.name || 'Destination'
+            );
+            setCurrentManeuver(maneuver);
+
+            // 3. Uber RideCheck (Unexpected Halt / Crash Safety Monitor)
+            if (loc.speedKmh === 0 && tripPhase === 'riding' && distRemaining > 0.3) {
+              setHaltCounter((prev) => {
+                const next = prev + 1;
+                if (next >= 6 && !rideCheckVisible) {
+                  setRideCheckVisible(true);
+                }
+                return next;
+              });
+            } else if (loc.speedKmh > 10) {
+              setHaltCounter(0);
+              setRideCheckVisible(false);
+            }
+
             // Broadcast telemetry for other passengers & Cloud Firestore
             realtimeService.broadcastLocation({
-              latitude: loc.latitude,
-              longitude: loc.longitude,
+              latitude: displayLat,
+              longitude: displayLng,
               speedKmh: loc.speedKmh,
-              bearing: loc.heading ?? 0,
+              bearing: displayHeading,
             });
 
             if (currentTripId) {
               streamDriverTelemetryToFirestore(currentTripId, {
-                latitude: loc.latitude,
-                longitude: loc.longitude,
-                bearing: loc.heading ?? 0,
+                latitude: displayLat,
+                longitude: displayLng,
+                bearing: displayHeading,
                 speedKmh: loc.speedKmh,
               }).catch(() => null);
             }
@@ -152,6 +207,13 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
           setLiveSpeed(tick.speedKmh);
           setTripProgressPct(tick.progressPct);
           setTripPhase(tick.phase);
+
+          const maneuver = deviceLocationService.getManeuverInstruction(
+            { latitude: tick.latitude, longitude: tick.longitude },
+            routePoints,
+            dropoffLocation?.name || 'Destination'
+          );
+          setCurrentManeuver(maneuver);
         });
       }
     }
@@ -283,6 +345,30 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
           </TouchableOpacity>
         </View>
 
+        {/* UBER TURN-BY-TURN NAVIGATION HUD BANNER */}
+        <View style={styles.hudNavBanner}>
+          <View style={styles.hudNavLeft}>
+            <View style={styles.hudManeuverIconCircle}>
+              <Text style={styles.hudManeuverIconText}>{currentManeuver.icon}</Text>
+            </View>
+            <View style={styles.hudNavTexts}>
+              <Text style={styles.hudInstructionText}>{currentManeuver.instruction}</Text>
+              <Text style={styles.hudStreetText} numberOfLines={1}>
+                onto {currentManeuver.nextStreetName}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.hudNavRight}>
+            <Text style={styles.hudDistanceNum}>{currentManeuver.distanceMeters}m</Text>
+            <Text style={styles.hudDistanceLabel}>Next Turn</Text>
+            {isRoadSnapped && (
+              <View style={styles.snappedPill}>
+                <Text style={styles.snappedPillText}>🧲 Road-Snapped</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
         {/* 1. LIVE MAP WITH REAL-TIME VEHICLE TELEMETRY */}
         <View style={styles.mapContainer}>
           <LiveInteractiveMap
@@ -353,6 +439,35 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
           />
         </View>
 
+        {/* UBER RIDECHECK SAFETY ALERT (SUDDEN HALT MID-ROUTE) */}
+        {rideCheckVisible && (
+          <View style={styles.rideCheckBanner}>
+            <View style={styles.rideCheckTop}>
+              <Text style={{ fontSize: 24 }}>🛡️</Text>
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={styles.rideCheckTitle}>RideCheck: Unexpected Stop Detected</Text>
+                <Text style={styles.rideCheckSubtitle}>
+                  We noticed your vehicle has stopped before reaching {dropoffLocation?.name || 'destination'}. Are you okay?
+                </Text>
+              </View>
+            </View>
+            <View style={styles.rideCheckButtons}>
+              <TouchableOpacity
+                style={styles.rideCheckOkBtn}
+                onPress={() => setRideCheckVisible(false)}
+              >
+                <Text style={styles.rideCheckOkText}>✅ I'm OK</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.rideCheckSosBtn}
+                onPress={handleSos}
+              >
+                <Text style={styles.rideCheckSosText}>🚨 112 SOS Emergency</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {/* 2. 4-DIGIT RIDE START OTP */}
         <View style={[styles.otpCard, { backgroundColor: '#F0EBFF', borderColor: colors.primary }]}>
           <View style={styles.otpLeft}>
@@ -421,6 +536,80 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
             >
               <Text style={[styles.quickContactText, { color: colors.primary }]}>💬 Live Chat (2)</Text>
             </TouchableOpacity>
+          </View>
+        </Card>
+
+        {/* 4. CARPOOL MULTI-STOP SHARED CORRIDOR TIMELINE (UBERPOOL) */}
+        <Card style={[styles.poolTimelineCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+          <View style={styles.poolTimelineHeader}>
+            <View>
+              <Text style={[styles.poolTimelineTitle, { color: colors.textPrimary }]}>
+                Shared Corridor Timeline
+              </Text>
+              <Text style={[styles.poolTimelineSubtitle, { color: colors.textSecondary }]}>
+                Multi-rider pickup & dropoff sequence
+              </Text>
+            </View>
+            <View style={[styles.co2Badge, { backgroundColor: '#E8FAF2' }]}>
+              <Text style={[styles.co2Text, { color: colors.success }]}>🌱 2.8 kg CO₂ Saved</Text>
+            </View>
+          </View>
+
+          <View style={styles.stopTimeline}>
+            {/* Stop 1 */}
+            <View style={styles.stopRow}>
+              <View style={[styles.stopNumberBadge, { backgroundColor: '#10B981' }]}>
+                <Text style={styles.stopNumberText}>1</Text>
+              </View>
+              <View style={styles.stopInfo}>
+                <Text style={[styles.stopMainText, { color: colors.textPrimary }]} numberOfLines={1}>
+                  {pickupLocation.name}
+                </Text>
+                <Text style={[styles.stopSubText, { color: colors.textSecondary }]}>
+                  Your Pickup • <Text style={{ color: '#10B981', fontWeight: '700' }}>Boarded</Text>
+                </Text>
+              </View>
+            </View>
+
+            <View style={[styles.stopConnectorLine, { backgroundColor: colors.cardBorder }]} />
+
+            {/* Stop 2 */}
+            <View style={styles.stopRow}>
+              <View style={[styles.stopNumberBadge, { backgroundColor: '#6366F1' }]}>
+                <Text style={styles.stopNumberText}>2</Text>
+              </View>
+              <View style={styles.stopInfo}>
+                <Text style={[styles.stopMainText, { color: colors.textPrimary }]} numberOfLines={1}>
+                  Hinjewadi Bridge Commute Hub
+                </Text>
+                <Text style={[styles.stopSubText, { color: '#6366F1' }]}>
+                  Co-Rider Pickup (Ananya D.) • <Text style={{ fontWeight: '700' }}>+3 min detour</Text>
+                </Text>
+              </View>
+            </View>
+
+            <View style={[styles.stopConnectorLine, { backgroundColor: colors.cardBorder }]} />
+
+            {/* Stop 3 */}
+            <View style={styles.stopRow}>
+              <View style={[styles.stopNumberBadge, { backgroundColor: '#EF4444' }]}>
+                <Text style={styles.stopNumberText}>3</Text>
+              </View>
+              <View style={styles.stopInfo}>
+                <Text style={[styles.stopMainText, { color: colors.textPrimary }]} numberOfLines={1}>
+                  {dropoffLocation ? dropoffLocation.name : 'Destination'}
+                </Text>
+                <Text style={[styles.stopSubText, { color: colors.textSecondary }]}>
+                  Your Dropoff • ~{etaRemaining} mins remaining
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={[styles.poolSavingsStrip, { backgroundColor: '#F0EBFF', borderColor: '#D3C4F8' }]}>
+            <Text style={[styles.poolSavingsLabel, { color: colors.primary }]}>
+              💰 Pool Savings: ₹85 saved vs solo private taxi
+            </Text>
           </View>
         </Card>
 
@@ -669,5 +858,207 @@ const styles = StyleSheet.create({
   footerAction: {
     marginHorizontal: SPACING.lg,
     marginTop: SPACING.lg,
+  },
+  hudNavBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#1E1E2D',
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.sm,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  hudNavLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 10,
+  },
+  hudManeuverIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#2D2D44',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  hudManeuverIconText: {
+    fontSize: 22,
+  },
+  hudNavTexts: {
+    flex: 1,
+  },
+  hudInstructionText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  hudStreetText: {
+    color: '#A0A3BD',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  hudNavRight: {
+    alignItems: 'flex-end',
+  },
+  hudDistanceNum: {
+    color: '#00D084',
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  hudDistanceLabel: {
+    color: '#A0A3BD',
+    fontSize: 10,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  snappedPill: {
+    backgroundColor: 'rgba(0, 208, 132, 0.2)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    marginTop: 4,
+  },
+  snappedPillText: {
+    color: '#00D084',
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  rideCheckBanner: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+    borderWidth: 1.5,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginHorizontal: SPACING.lg,
+    marginTop: SPACING.sm,
+  },
+  rideCheckTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  rideCheckTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  rideCheckSubtitle: {
+    fontSize: 12,
+    color: '#B45309',
+    marginTop: 2,
+  },
+  rideCheckButtons: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  rideCheckOkBtn: {
+    flex: 1,
+    backgroundColor: '#10B981',
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+  },
+  rideCheckOkText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  rideCheckSosBtn: {
+    flex: 1,
+    backgroundColor: '#EF4444',
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+  },
+  rideCheckSosText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  poolTimelineCard: {
+    marginHorizontal: SPACING.lg,
+    padding: SPACING.md,
+    marginTop: SPACING.md,
+    borderRadius: RADIUS.xl,
+  },
+  poolTimelineHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SPACING.md,
+  },
+  poolTimelineTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  poolTimelineSubtitle: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  co2Badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+  },
+  co2Text: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  stopTimeline: {
+    paddingLeft: 4,
+  },
+  stopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  stopNumberBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  stopNumberText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  stopInfo: {
+    flex: 1,
+  },
+  stopMainText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  stopSubText: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  stopConnectorLine: {
+    width: 2,
+    height: 18,
+    marginLeft: 11,
+    marginVertical: 2,
+  },
+  poolSavingsStrip: {
+    marginTop: SPACING.md,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  poolSavingsLabel: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

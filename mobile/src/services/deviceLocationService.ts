@@ -173,6 +173,193 @@ class DeviceLocationService {
   }
 
   /**
+   * GPS Road-Snapping (Map Matching / Orthogonal Projection)
+   * Snaps noisy raw phone GPS coordinates onto the nearest segment of the road polyline
+   * to eliminate building drift and keep the vehicle locked onto the road like Uber.
+   */
+  snapToRoute(
+    currentCoord: { latitude: number; longitude: number },
+    routePoints: Array<[number, number]>,
+    maxSnapDistanceMeters: number = 60
+  ): {
+    latitude: number;
+    longitude: number;
+    heading: number;
+    distanceFromRouteMeters: number;
+    isSnapped: boolean;
+    segmentIndex: number;
+  } {
+    if (!routePoints || routePoints.length < 2) {
+      return {
+        latitude: currentCoord.latitude,
+        longitude: currentCoord.longitude,
+        heading: 0,
+        distanceFromRouteMeters: 0,
+        isSnapped: false,
+        segmentIndex: 0,
+      };
+    }
+
+    let minDistance = Infinity;
+    let bestPoint = { latitude: currentCoord.latitude, longitude: currentCoord.longitude };
+    let bestHeading = 0;
+    let bestSegmentIndex = 0;
+
+    const pLat = currentCoord.latitude;
+    const pLng = currentCoord.longitude;
+    const toRad = Math.PI / 180;
+
+    for (let i = 0; i < routePoints.length - 1; i++) {
+      const aLat = routePoints[i][0];
+      const aLng = routePoints[i][1];
+      const bLat = routePoints[i + 1][0];
+      const bLng = routePoints[i + 1][1];
+
+      const avgLat = ((aLat + bLat) / 2) * toRad;
+      const cosAvgLat = Math.cos(avgLat);
+
+      // Convert coordinates to meters relative to A
+      const dx = (bLng - aLng) * cosAvgLat * 111320;
+      const dy = (bLat - aLat) * 110540;
+      const segLenSq = dx * dx + dy * dy;
+
+      if (segLenSq < 0.1) continue;
+
+      const dpx = (pLng - aLng) * cosAvgLat * 111320;
+      const dpy = (pLat - aLat) * 110540;
+
+      // Project point P onto vector AB (t clamped to [0, 1])
+      let t = (dpx * dx + dpy * dy) / segLenSq;
+      t = Math.max(0, Math.min(1, t));
+
+      const projX = t * dx;
+      const projY = t * dy;
+      const dist = Math.sqrt((dpx - projX) * (dpx - projX) + (dpy - projY) * (dpy - projY));
+
+      if (dist < minDistance) {
+        minDistance = dist;
+        bestPoint = {
+          latitude: aLat + t * (bLat - aLat),
+          longitude: aLng + t * (bLng - aLng),
+        };
+        bestHeading = this.calculateBearing(aLat, aLng, bLat, bLng);
+        bestSegmentIndex = i;
+      }
+    }
+
+    const isSnapped = minDistance <= maxSnapDistanceMeters;
+
+    return {
+      latitude: isSnapped ? bestPoint.latitude : currentCoord.latitude,
+      longitude: isSnapped ? bestPoint.longitude : currentCoord.longitude,
+      heading: bestHeading,
+      distanceFromRouteMeters: Math.round(minDistance),
+      isSnapped,
+      segmentIndex: bestSegmentIndex,
+    };
+  }
+
+  /**
+   * Generates Uber-style turn-by-turn maneuver instructions from current position along the route
+   */
+  getManeuverInstruction(
+    currentCoord: { latitude: number; longitude: number },
+    routePoints: Array<[number, number]>,
+    destinationName: string = 'Destination'
+  ): {
+    type: 'straight' | 'turn-right' | 'turn-left' | 'uturn' | 'arriving';
+    icon: string;
+    instruction: string;
+    distanceMeters: number;
+    nextStreetName: string;
+  } {
+    if (!routePoints || routePoints.length < 2) {
+      return {
+        type: 'straight',
+        icon: '⬆️',
+        instruction: 'Follow route to destination',
+        distanceMeters: 500,
+        nextStreetName: destinationName,
+      };
+    }
+
+    const snapped = this.snapToRoute(currentCoord, routePoints);
+    const segIdx = snapped.segmentIndex;
+
+    // Check if close to destination
+    const lastPt = routePoints[routePoints.length - 1];
+    const dLat = (lastPt[0] - currentCoord.latitude) * 110540;
+    const dLng = (lastPt[1] - currentCoord.longitude) * 111320 * Math.cos(currentCoord.latitude * (Math.PI / 180));
+    const distToDropoff = Math.round(Math.sqrt(dLat * dLat + dLng * dLng));
+
+    if (distToDropoff < 120) {
+      return {
+        type: 'arriving',
+        icon: '🏁',
+        instruction: `Arriving at ${destinationName}`,
+        distanceMeters: distToDropoff,
+        nextStreetName: destinationName,
+      };
+    }
+
+    // Look ahead to next turn
+    let nextTurnIdx = segIdx + 1;
+    let currentBearing = snapped.heading;
+    let turnBearing = currentBearing;
+    let turnAngle = 0;
+
+    while (nextTurnIdx < routePoints.length - 1) {
+      const p1 = routePoints[nextTurnIdx];
+      const p2 = routePoints[nextTurnIdx + 1];
+      const b = this.calculateBearing(p1[0], p1[1], p2[0], p2[1]);
+      let diff = ((b - currentBearing + 540) % 360) - 180;
+      if (Math.abs(diff) > 25) {
+        turnBearing = b;
+        turnAngle = diff;
+        break;
+      }
+      nextTurnIdx++;
+    }
+
+    // Distance to next maneuver
+    let distToTurn = 0;
+    for (let j = segIdx; j < nextTurnIdx && j < routePoints.length - 1; j++) {
+      const a = routePoints[j];
+      const b = routePoints[j + 1];
+      const sdy = (b[0] - a[0]) * 110540;
+      const sdx = (b[1] - a[1]) * 111320 * Math.cos(a[0] * (Math.PI / 180));
+      distToTurn += Math.sqrt(sdx * sdx + sdy * sdy);
+    }
+    distToTurn = Math.round(Math.max(30, distToTurn));
+
+    if (turnAngle > 35) {
+      return {
+        type: 'turn-right',
+        icon: '↱',
+        instruction: `In ${distToTurn}m, turn right`,
+        distanceMeters: distToTurn,
+        nextStreetName: 'Connecting Corridor',
+      };
+    } else if (turnAngle < -35) {
+      return {
+        type: 'turn-left',
+        icon: '↰',
+        instruction: `In ${distToTurn}m, turn left`,
+        distanceMeters: distToTurn,
+        nextStreetName: 'Main Link Road',
+      };
+    }
+
+    return {
+      type: 'straight',
+      icon: '⬆️',
+      instruction: `Continue straight for ${distToTurn}m`,
+      distanceMeters: distToTurn,
+      nextStreetName: 'Primary Corridor',
+    };
+  }
+
+  /**
    * Reverse geocode device GPS coordinates into a readable address
    */
   async reverseGeocode(
