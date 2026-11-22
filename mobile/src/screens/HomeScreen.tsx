@@ -45,7 +45,7 @@ interface VehicleCategory {
 }
 
 export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { colors, isDark, isWomenMode, toggleWomenMode } = useTheme();
+  const { colors, isDark, isWomenMode, toggleTheme, toggleWomenMode } = useTheme();
   const insets = useSafeAreaInsets();
   const topSafeInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 44) + 8;
   const {
@@ -286,9 +286,18 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={[styles.brandTitle, { color: colors.primary }]}>White Ship</Text>
               {isWomenMode && (
-                <View style={[styles.womenPillTag, { backgroundColor: colors.surfaceLight, borderColor: colors.primary }]}>
+                <TouchableOpacity
+                  style={[styles.womenPillTag, { backgroundColor: colors.surfaceLight, borderColor: colors.primary }]}
+                  onPress={() =>
+                    Alert.alert(
+                      '🌸 Dedicated Women Section',
+                      `Theme: Pink Neon (${isDark ? '🌙 Night Mode' : '☀️ Day Mode'})\n\nAll co-riders, shared rides, and matches are strictly filtered for verified women commuters.`
+                    )
+                  }
+                  activeOpacity={0.7}
+                >
                   <Text style={[styles.womenPillTagText, { color: colors.primary }]}>🌸 Women-Only</Text>
-                </View>
+                </TouchableOpacity>
               )}
             </View>
             <TouchableOpacity
@@ -332,6 +341,15 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         </View>
 
         <View style={styles.headerRightActions}>
+          <TouchableOpacity
+            style={[styles.headerIconButton, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
+            onPress={toggleTheme}
+            activeOpacity={0.7}
+            accessibilityLabel="Toggle Day/Night Theme"
+          >
+            <Text style={styles.headerIconEmoji}>{isDark ? '☀️' : '🌙'}</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={[styles.headerIconButton, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
             onPress={() => navigation.navigate('SafetyCentre')}

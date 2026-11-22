@@ -27,6 +27,8 @@ import {
   sendEmergencySms,
   normalizePhoneNumber,
 } from '../services/contactService';
+import { deviceLocationService } from '../services/deviceLocationService';
+import { streamLiveLocationToFirestore } from '../services/firebase';
 
 export const SafetyCentreScreen = ({ navigation }: any) => {
   const { colors, isDark, isWomenMode } = useTheme();
@@ -217,24 +219,58 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
 
   const handleShareTrackingLink = async () => {
     try {
-      const lat = pickupLocation?.latitude || 18.5913;
-      const lng = pickupLocation?.longitude || 73.7389;
+      // 1. Fetch real current device GPS coordinates
+      const loc = await deviceLocationService.getCurrentLocation();
+      const lat = loc?.latitude || pickupLocation?.latitude || 18.5913;
+      const lng = loc?.longitude || pickupLocation?.longitude || 73.7389;
+      const trackingId = `track_${currentUser?.id || 'live'}`;
+
+      // 2. Stream to Firebase Firestore live_tracking collection immediately
+      await streamLiveLocationToFirestore(trackingId, {
+        latitude: lat,
+        longitude: lng,
+        bearing: loc?.heading || 0,
+        speedKmh: loc?.speedKmh || 0,
+        accuracy: loc?.accuracy || 5,
+        riderName: currentUser?.name || 'Commuter',
+        city: selectedCity?.name || 'Pan-India',
+        status: 'active',
+      });
+
+      // 3. Keep streaming device telemetry updates as commuter moves
+      deviceLocationService.startLiveTracking((updated) => {
+        streamLiveLocationToFirestore(trackingId, {
+          latitude: updated.latitude,
+          longitude: updated.longitude,
+          bearing: updated.heading || 0,
+          speedKmh: updated.speedKmh || 0,
+          accuracy: updated.accuracy || 5,
+          riderName: currentUser?.name || 'Commuter',
+          city: selectedCity?.name || 'Pan-India',
+          status: 'active',
+        }).catch(() => null);
+      }).catch(() => null);
+
       const googleMapsUrl = `https://www.google.com/maps?q=${lat},${lng}&z=16`;
-      const webRadarUrl = `http://192.168.0.105:8080/track.html?tripId=sos-${Date.now()}&lat=${lat}&lng=${lng}&name=${encodeURIComponent(currentUser?.name || 'Commuter')}&city=${encodeURIComponent(selectedCity?.name || 'Pan-India')}&speed=0`;
+      const webRadarUrl = `http://192.168.0.105:8080/track.html?id=${trackingId}&lat=${lat}&lng=${lng}&name=${encodeURIComponent(currentUser?.name || 'Commuter')}&city=${encodeURIComponent(selectedCity?.name || 'Pan-India')}&speed=${loc?.speedKmh || 0}`;
 
       Alert.alert(
         'Live Web Tracking',
-        'Share or view your real-time GPS tracking radar:',
+        'Share or view your real-time satellite GPS tracking radar:',
         [
           {
             text: '🌐 View Radar in Browser',
             onPress: () => Linking.openURL(webRadarUrl),
           },
           {
+            text: '📍 Open in Google Maps',
+            onPress: () => Linking.openURL(googleMapsUrl),
+          },
+          {
             text: '📤 Share Live Link',
             onPress: async () => {
               await Share.share({
-                message: `🚗 Follow my live trip on White Ship (${selectedCity?.name || 'Pan-India'})!\n\n📍 Live Google Maps Location:\n${googleMapsUrl}\n\n🌐 Live Web Radar Dashboard:\n${webRadarUrl}\n\n🛡️ Real-time GPS tracking with 24/7 White Ship safety shield.`,
+                message: `🚗 Follow my live trip on White Ship (${selectedCity?.name || 'Pan-India'})!\n\n📍 Live Google Maps Location (1-Click Pin):\n${googleMapsUrl}\n\n🌐 Live Satellite Radar Dashboard:\n${webRadarUrl}\n\n🛡️ Real-time GPS tracking with 24/7 White Ship safety shield.`,
                 title: 'Track My Live Trip',
               });
             },
@@ -519,15 +555,10 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
           </View>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             <Button
-              title="🌐 View Radar in Browser"
+              title="🌐 View Live Radar"
               variant="outline"
               size="md"
-              onPress={() => {
-                const lat = pickupLocation?.latitude || 18.5913;
-                const lng = pickupLocation?.longitude || 73.7389;
-                const webRadarUrl = `http://192.168.0.105:8080/track.html?tripId=sos-${Date.now()}&lat=${lat}&lng=${lng}&name=${encodeURIComponent(currentUser?.name || 'Commuter')}&city=${encodeURIComponent(selectedCity?.name || 'Pan-India')}&speed=0`;
-                Linking.openURL(webRadarUrl);
-              }}
+              onPress={handleShareTrackingLink}
               style={{ flex: 1 }}
             />
             <Button

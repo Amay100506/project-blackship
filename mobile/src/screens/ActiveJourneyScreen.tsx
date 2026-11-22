@@ -22,7 +22,7 @@ import { useRideStore } from '../store/useRideStore';
 import { generateRoutePoints, calculateDistanceKm, calculateEtaMinutes } from '../services/indiaLocationService';
 import { realtimeService } from '../services/realtimeService';
 import { deviceLocationService, DeviceLocationData } from '../services/deviceLocationService';
-import { streamDriverTelemetryToFirestore } from '../services/firebase';
+import { streamDriverTelemetryToFirestore, streamLiveLocationToFirestore } from '../services/firebase';
 
 export const ActiveJourneyScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
@@ -294,8 +294,22 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
     try {
       const curLat = driverCoord?.latitude || userLiveLocation?.latitude || pickupLocation.latitude;
       const curLng = driverCoord?.longitude || userLiveLocation?.longitude || pickupLocation.longitude;
+      const trackingId = currentTripId || `track_${currentUser?.id || 'live'}`;
+
+      // Push real-time tracking document to Firestore cloud immediately
+      await streamLiveLocationToFirestore(trackingId, {
+        latitude: curLat,
+        longitude: curLng,
+        bearing: driverCoord?.bearing || 0,
+        speedKmh: liveSpeed || 0,
+        accuracy: gpsAccuracy || 5,
+        riderName: currentUser?.name || 'Commuter',
+        city: selectedCity.name,
+        status: 'in_progress',
+      });
+
       const googleMapsUrl = `https://www.google.com/maps?q=${curLat},${curLng}&z=16`;
-      const webRadarUrl = `http://192.168.0.105:8080/track.html?tripId=${currentTripId || 'trip_live'}&lat=${curLat}&lng=${curLng}&name=${encodeURIComponent(currentUser?.name || 'Commuter')}&city=${encodeURIComponent(selectedCity.name)}&dest=${encodeURIComponent(dropoffLocation?.name || 'Destination')}&speed=${Math.round(liveSpeed)}`;
+      const webRadarUrl = `http://192.168.0.105:8080/track.html?id=${trackingId}&lat=${curLat}&lng=${curLng}&name=${encodeURIComponent(currentUser?.name || 'Commuter')}&city=${encodeURIComponent(selectedCity.name)}&dest=${encodeURIComponent(dropoffLocation?.name || 'Destination')}&speed=${Math.round(liveSpeed)}`;
 
       Alert.alert(
         'Live Web Tracking',
@@ -306,10 +320,14 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
             onPress: () => Linking.openURL(webRadarUrl),
           },
           {
+            text: '📍 Open in Google Maps',
+            onPress: () => Linking.openURL(googleMapsUrl),
+          },
+          {
             text: '📤 Share Tracking Link',
             onPress: async () => {
               await Share.share({
-                message: `🚗 Follow my live shared ride on White Ship in ${selectedCity.name}!\n\n📍 Live Google Maps Pin:\n${googleMapsUrl}\n\n🌐 Live Web Radar Dashboard:\n${webRadarUrl}\n\nVehicle: ${activeDriver?.vehicleModel || 'Car'} (${activeDriver?.plateNumber || 'Verified'}) • Speed: ${Math.round(liveSpeed)} km/h\n🛡️ 24/7 White Ship Safety Shield Active.`,
+                message: `🚗 Follow my live shared ride on White Ship in ${selectedCity.name}!\n\n📍 Live Google Maps Location (1-Click Pin):\n${googleMapsUrl}\n\n🌐 Live Satellite Radar Dashboard:\n${webRadarUrl}\n\nVehicle: ${activeDriver?.vehicleModel || 'Car'} (${activeDriver?.plateNumber || 'Verified'}) • Speed: ${Math.round(liveSpeed)} km/h\n🛡️ 24/7 White Ship Safety Shield Active.`,
                 title: `Track My Live Ride - White Ship`,
               });
             },

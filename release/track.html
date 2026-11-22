@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Live Ride Tracking • White Ship Safety Shield</title>
+  <title>Live Web Tracking • White Ship Commuter Shield</title>
   
   <!-- Leaflet CSS for Interactive OpenStreetMap -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   
-  <!-- Google Fonts: Inter -->
+  <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -32,7 +32,7 @@
     /* Top Safety Header */
     header {
       background: #FFFFFF;
-      padding: 12px 16px;
+      padding: 10px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -58,18 +58,19 @@
       font-size: 18px;
     }
     .brand-info h1 {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       color: #211936;
       line-height: 1.1;
     }
     .brand-info p {
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       color: #26B887;
       display: flex;
       align-items: center;
       gap: 4px;
+      margin-top: 2px;
     }
     .pulse-dot {
       width: 7px;
@@ -100,6 +101,30 @@
       gap: 6px;
     }
 
+    /* Live GPS Mode Banner */
+    .gps-bar {
+      background: #F0EBFF;
+      border-bottom: 1px solid #EAE5F3;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 999;
+      font-size: 12px;
+      font-weight: 600;
+      color: #5426C9;
+    }
+    .gps-bar button {
+      background: #5426C9;
+      color: #FFFFFF;
+      border: none;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     /* Map Canvas */
     #map {
       flex: 1;
@@ -114,10 +139,10 @@
       background: #FFFFFF;
       border-radius: 20px 20px 0 0;
       box-shadow: 0 -4px 20px rgba(84, 38, 201, 0.12);
-      padding: 12px 18px 18px;
+      padding: 14px 18px 20px;
       z-index: 1000;
       border-top: 1px solid #EAE5F3;
-      max-height: 36vh;
+      max-height: 42vh;
       overflow-y: auto;
     }
     .drag-handle {
@@ -125,13 +150,13 @@
       height: 4px;
       background: #D5CCF5;
       border-radius: 2px;
-      margin: 0 auto 12px;
+      margin: 0 auto 10px;
     }
     .trip-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .rider-badge {
       font-size: 14px;
@@ -142,11 +167,11 @@
       gap: 6px;
     }
     .status-badge {
-      background: #F0EBFF;
-      color: #5426C9;
+      background: #E8FAF2;
+      color: #26B887;
       font-size: 11px;
-      font-weight: 700;
-      padding: 4px 8px;
+      font-weight: 800;
+      padding: 4px 10px;
       border-radius: 20px;
     }
 
@@ -154,8 +179,8 @@
     .route-box {
       background: #F5F1FF;
       border-radius: 12px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
       border: 1px solid #EAE5F3;
     }
     .point-row {
@@ -177,7 +202,7 @@
     }
     .point-line {
       width: 2px;
-      height: 14px;
+      height: 12px;
       background: #D5CCF5;
       margin-left: 4px;
     }
@@ -191,22 +216,22 @@
       flex: 1;
     }
 
-    /* Telemetry Grid (Speed, ETA, Distance) */
+    /* Telemetry Grid (Speed, ETA, Accuracy) */
     .stats-grid {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 16px;
+      gap: 8px;
+      margin-bottom: 14px;
     }
     .stat-tile {
       background: #FFFFFF;
       border: 1px solid #EAE5F3;
-      border-radius: 12px;
-      padding: 10px;
+      border-radius: 10px;
+      padding: 8px;
       text-align: center;
     }
     .stat-tile .val {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       color: #5426C9;
     }
@@ -218,17 +243,17 @@
       text-transform: uppercase;
     }
 
-    /* Emergency Quick Action Buttons */
+    /* Action Buttons */
     .action-row {
       display: flex;
-      gap: 10px;
+      gap: 8px;
     }
     .btn-action {
       flex: 1;
-      padding: 12px;
-      border-radius: 12px;
+      padding: 10px;
+      border-radius: 10px;
       text-align: center;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       text-decoration: none;
       display: flex;
@@ -247,28 +272,32 @@
     }
 
     /* Custom Leaflet Pulsing Marker */
+    .live-marker-wrapper {
+      position: relative;
+    }
     .live-car-marker {
       background: #5426C9;
       border: 3px solid #FFFFFF;
       color: #FFFFFF;
       border-radius: 50%;
-      width: 38px;
-      height: 38px;
+      width: 40px;
+      height: 40px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
-      box-shadow: 0 4px 12px rgba(84, 38, 201, 0.4);
+      font-size: 20px;
+      box-shadow: 0 4px 14px rgba(84, 38, 201, 0.45);
+      transition: transform 0.6s cubic-bezier(0.25, 0.1, 0.25, 1.0);
     }
     .live-radar-circle {
       position: absolute;
       top: -12px;
       left: -12px;
-      width: 62px;
-      height: 62px;
+      width: 64px;
+      height: 64px;
       border-radius: 50%;
-      border: 2px solid rgba(84, 38, 201, 0.4);
-      background: rgba(84, 38, 201, 0.1);
+      border: 2px solid rgba(84, 38, 201, 0.45);
+      background: rgba(84, 38, 201, 0.12);
       animation: radar-pulse 2s infinite ease-out;
       pointer-events: none;
     }
@@ -286,11 +315,17 @@
       <div class="brand-logo">WS</div>
       <div class="brand-info">
         <h1>White Ship Safety Shield</h1>
-        <p><span class="pulse-dot"></span> LIVE 24/7 SATELLITE TRACKING</p>
+        <p><span class="pulse-dot"></span> LIVE 24/7 SATELLITE RADAR</p>
       </div>
     </div>
     <a href="tel:112" class="sos-header-btn">🚨 Call 112</a>
   </header>
+
+  <!-- GPS Mode Notification Bar -->
+  <div class="gps-bar">
+    <span id="gpsStatusText">🛰️ Connecting to live GPS satellite stream...</span>
+    <button id="btnToggleGps" onclick="toggleBrowserGps()">🎯 Track Phone</button>
+  </div>
 
   <!-- 2. INTERACTIVE LIVE MAP -->
   <div id="map"></div>
@@ -323,12 +358,12 @@
     <!-- Live Metrics -->
     <div class="stats-grid">
       <div class="stat-tile">
-        <div class="val" id="speedVal">28 km/h</div>
+        <div class="val" id="speedVal">0 km/h</div>
         <div class="lbl">Live Speed</div>
       </div>
       <div class="stat-tile">
-        <div class="val" id="etaVal">12 min</div>
-        <div class="lbl">ETA to Hub</div>
+        <div class="val" id="latLngVal">--</div>
+        <div class="lbl">GPS Fix</div>
       </div>
       <div class="stat-tile">
         <div class="val" id="accuracyVal">±5 m</div>
@@ -339,7 +374,7 @@
     <!-- Action Buttons -->
     <div class="action-row">
       <a href="#" id="openMapsBtn" target="_blank" class="btn-action btn-maps">
-        🗺️ Open in Google Maps
+        🗺️ Google Maps
       </a>
       <a href="tel:1091" class="btn-action btn-primary" style="background: #FF2680;">
         🌸 Women Helpline (1091)
@@ -348,7 +383,7 @@
   </div>
 
   <!-- Leaflet JS -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   
   <!-- Firebase Compat CDN for Realtime Cloud Updates -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
@@ -357,30 +392,32 @@
   <script>
     // 1. Parse URL Parameters
     const params = new URLSearchParams(window.location.search);
-    const tripId = params.get('tripId') || params.get('id') || 'white_ship_corridor';
-    const initialLat = parseFloat(params.get('lat')) || 18.5913; // default Pune IT corridor
-    const initialLng = parseFloat(params.get('lng')) || 73.7389;
+    const trackingId = params.get('id') || params.get('tripId') || 'white_ship_corridor';
+    let currentLat = parseFloat(params.get('lat')) || 18.5913; // default Pune IT corridor
+    let currentLng = parseFloat(params.get('lng')) || 73.7389;
     const commuterName = params.get('name') || 'White Ship Commuter';
     const cityName = params.get('city') || 'Pune';
     const destName = params.get('dest') || 'Destination Corridor';
-    const initialSpeed = params.get('speed') || '28';
+    let currentSpeed = parseFloat(params.get('speed')) || 0;
 
-    // Update DOM with URL param defaults
+    // Update DOM
     document.getElementById('riderName').textContent = commuterName;
     document.getElementById('pickupText').textContent = `Live Location (${cityName})`;
     document.getElementById('dropoffText').textContent = destName;
-    document.getElementById('speedVal').textContent = `${initialSpeed} km/h`;
+    document.getElementById('speedVal').textContent = `${Math.round(currentSpeed)} km/h`;
+    document.getElementById('latLngVal').textContent = `${currentLat.toFixed(3)}, ${currentLng.toFixed(3)}`;
 
-    const mapsUrl = `https://www.google.com/maps?q=${initialLat},${initialLng}&z=16`;
-    document.getElementById('openMapsBtn').href = mapsUrl;
+    function updateGoogleMapsBtn(lat, lng) {
+      document.getElementById('openMapsBtn').href = `https://www.google.com/maps?q=${lat},${lng}&z=16`;
+    }
+    updateGoogleMapsBtn(currentLat, currentLng);
 
     // 2. Initialize Leaflet Map
     const map = L.map('map', {
       zoomControl: true,
       attributionControl: false
-    }).setView([initialLat, initialLng], 15);
+    }).setView([currentLat, currentLng], 15);
 
-    // CartoDB Voyager clean tile layer
     L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
       maxZoom: 19
     }).addTo(map);
@@ -391,18 +428,17 @@
       html: `
         <div style="position: relative;">
           <div class="live-radar-circle"></div>
-          <div class="live-car-marker">🚗</div>
+          <div class="live-car-marker" id="markerEmoji">🚗</div>
         </div>
       `,
-      iconSize: [38, 38],
-      iconAnchor: [19, 19]
+      iconSize: [40, 40],
+      iconAnchor: [20, 20]
     });
 
-    const liveMarker = L.marker([initialLat, initialLng], { icon: carIcon }).addTo(map);
+    const liveMarker = L.marker([currentLat, currentLng], { icon: carIcon }).addTo(map);
     liveMarker.bindPopup(`<b>${commuterName}</b><br>Live GPS Signal • ${cityName}`).openPopup();
 
-    // Route Polyline Breadcrumb
-    const pathCoordinates = [[initialLat, initialLng]];
+    const pathCoordinates = [[currentLat, currentLng]];
     const routePolyline = L.polyline(pathCoordinates, {
       color: '#5426C9',
       weight: 5,
@@ -411,7 +447,26 @@
       lineJoin: 'round'
     }).addTo(map);
 
-    // 3. Connect to Firebase Firestore for Real-Time Telemetry Updates
+    function onLocationReceived(lat, lng, speed, accuracy, source) {
+      currentLat = lat;
+      currentLng = lng;
+      const newLatLng = L.latLng(lat, lng);
+
+      liveMarker.setLatLng(newLatLng);
+      pathCoordinates.push([lat, lng]);
+      routePolyline.setLatLngs(pathCoordinates);
+      map.panTo(newLatLng, { animate: true, duration: 0.8 });
+
+      document.getElementById('speedVal').textContent = `${Math.round(speed || 0)} km/h`;
+      document.getElementById('latLngVal').textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      if (accuracy) {
+        document.getElementById('accuracyVal').textContent = `±${Math.round(accuracy)} m`;
+      }
+      document.getElementById('gpsStatusText').textContent = `🛰️ Tracking Live (${source || 'Active GPS'})`;
+      updateGoogleMapsBtn(lat, lng);
+    }
+
+    // 3. Connect to Firebase Firestore Real-Time Updates
     const firebaseConfig = {
       apiKey: 'AIzaSyCrH7BNB8-01lGWNJWZIEyAjMl5z7kCqOA',
       authDomain: 'black-ship-97637.firebaseapp.com',
@@ -421,33 +476,40 @@
       appId: '1:958636226925:android:f26943445097147f28c264'
     };
 
+    let db = null;
     try {
       if (!firebase.apps.length) {
         firebase.initializeApp(firebaseConfig);
       }
-      const db = firebase.firestore();
+      db = firebase.firestore();
 
-      // Listen to active_trips/{tripId} real-time changes
-      db.collection('active_trips').doc(tripId).onSnapshot((docSnapshot) => {
+      // Listen to live_tracking/{trackingId}
+      db.collection('live_tracking').doc(trackingId).onSnapshot((docSnapshot) => {
+        if (docSnapshot.exists) {
+          const data = docSnapshot.data();
+          if (data.latitude && data.longitude) {
+            onLocationReceived(data.latitude, data.longitude, data.speedKmh, data.accuracy, 'Cloud GPS Stream');
+          }
+          if (data.riderName) {
+            document.getElementById('riderName').textContent = data.riderName;
+          }
+        }
+      });
+
+      // Also listen to active_trips/{trackingId} for carpool/rideshare trips
+      db.collection('active_trips').doc(trackingId).onSnapshot((docSnapshot) => {
         if (docSnapshot.exists) {
           const tripData = docSnapshot.data();
           const driver = tripData.driver;
           const lat = driver && driver.currentLat ? driver.currentLat : tripData.pickup?.latitude;
           const lng = driver && driver.currentLng ? driver.currentLng : tripData.pickup?.longitude;
-          const speed = driver && driver.speedKmh !== undefined ? Math.round(driver.speedKmh) : Math.round(parseFloat(initialSpeed));
+          const speed = driver && driver.speedKmh !== undefined ? driver.speedKmh : currentSpeed;
 
           if (lat && lng) {
-            updateLiveLocation(lat, lng, speed, tripData.status);
+            onLocationReceived(lat, lng, speed, 5, 'Driver GPS');
           }
-
           if (tripData.riderName) {
             document.getElementById('riderName').textContent = tripData.riderName;
-          }
-          if (tripData.pickup?.name) {
-            document.getElementById('pickupText').textContent = tripData.pickup.name;
-          }
-          if (tripData.dropoff?.name) {
-            document.getElementById('dropoffText').textContent = tripData.dropoff.name;
           }
           if (tripData.status === 'completed') {
             document.getElementById('tripStatusText').textContent = 'TRIP COMPLETED';
@@ -455,24 +517,85 @@
             document.getElementById('tripStatusText').style.color = '#26B887';
           }
         }
-      }, (error) => {
-        console.warn('Real-time listener notice:', error);
       });
     } catch (e) {
-      console.warn('Firebase init error:', e);
+      console.warn('Firebase init notice:', e);
     }
 
-    function updateLiveLocation(lat, lng, speed, status) {
-      const newLatLng = L.latLng(lat, lng);
-      liveMarker.setLatLng(newLatLng);
-      pathCoordinates.push([lat, lng]);
-      routePolyline.setLatLngs(pathCoordinates);
+    // 4. In-Browser Live GPS Tracking (when user tests on their phone directly)
+    let watchId = null;
+    function startBrowserGps() {
+      if (!navigator.geolocation) {
+        alert('Geolocation is not supported by your browser.');
+        return;
+      }
+      document.getElementById('gpsStatusText').textContent = '📡 Acquiring phone GPS location...';
+      watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          const speed = position.coords.speed ? position.coords.speed * 3.6 : 0;
+          const accuracy = position.coords.accuracy;
 
-      map.panTo(newLatLng, { animate: true, duration: 1.0 });
+          onLocationReceived(lat, lng, speed, accuracy, 'Phone Device GPS');
+          document.getElementById('btnToggleGps').textContent = '🟢 Tracking Active';
+          document.getElementById('btnToggleGps').style.background = '#26B887';
 
-      document.getElementById('speedVal').textContent = `${speed || 0} km/h`;
-      document.getElementById('openMapsBtn').href = `https://www.google.com/maps?q=${lat},${lng}&z=16`;
+          // Sync back to Firebase so viewers on other phones also see this live position
+          if (db) {
+            db.collection('live_tracking').doc(trackingId).set({
+              latitude: lat,
+              longitude: lng,
+              speedKmh: speed,
+              accuracy: accuracy,
+              riderName: commuterName,
+              city: cityName,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true }).catch(() => null);
+          }
+        },
+        (error) => {
+          console.warn('Browser GPS notice:', error.message);
+          document.getElementById('gpsStatusText').textContent = '🛰️ Showing shared satellite coordinates';
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 1000
+        }
+      );
     }
+
+    function toggleBrowserGps() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        document.getElementById('btnToggleGps').textContent = '🎯 Track Phone';
+        document.getElementById('btnToggleGps').style.background = '#5426C9';
+        document.getElementById('gpsStatusText').textContent = '🛰️ Showing shared coordinates';
+      } else {
+        startBrowserGps();
+      }
+    }
+
+    // Automatically attempt browser GPS on page load if opened on mobile device
+    window.addEventListener('load', () => {
+      // Auto-start device GPS after 1 second if permission is granted
+      setTimeout(() => {
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              // Permission already allowed, start continuous watch
+              startBrowserGps();
+            },
+            () => {
+              // Waiting for user to tap 'Track Phone' button
+            },
+            { timeout: 3000 }
+          );
+        }
+      }, 800);
+    });
   </script>
 </body>
 </html>

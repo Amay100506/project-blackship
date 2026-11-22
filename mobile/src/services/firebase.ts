@@ -247,6 +247,7 @@ export function subscribeToRealtimeTrip(
 
 /**
  * Streams live GPS hardware telemetry (lat, lng, speed, bearing) to Firestore trip doc.
+ * Uses setDoc with merge: true so the trip document is automatically initialized if not existing.
  */
 export async function streamDriverTelemetryToFirestore(
   tripId: string,
@@ -259,16 +260,53 @@ export async function streamDriverTelemetryToFirestore(
 ): Promise<void> {
   try {
     const tripRef = doc(db, 'active_trips', tripId);
-    await updateDoc(tripRef, {
-      'driver.currentLat': telemetry.latitude,
-      'driver.currentLng': telemetry.longitude,
-      'driver.bearing': telemetry.bearing,
-      'driver.speedKmh': telemetry.speedKmh,
-      updatedAt: serverTimestamp(),
-    });
+    await setDoc(
+      tripRef,
+      {
+        driver: {
+          currentLat: telemetry.latitude,
+          currentLng: telemetry.longitude,
+          bearing: telemetry.bearing,
+          speedKmh: telemetry.speedKmh,
+        },
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
   } catch (err) {
-    // Non-blocking telemetry warning
     console.warn('[Firebase Firestore] Telemetry update failed:', err);
+  }
+}
+
+/**
+ * Streams real-time commuter live GPS telemetry to live_tracking collection.
+ * Powers the web tracking radar link (track.html) opened by friends & family.
+ */
+export async function streamLiveLocationToFirestore(
+  trackingId: string,
+  telemetry: {
+    latitude: number;
+    longitude: number;
+    bearing: number;
+    speedKmh: number;
+    accuracy?: number | null;
+    riderName?: string;
+    city?: string;
+    status?: string;
+  }
+): Promise<void> {
+  try {
+    const trackRef = doc(db, 'live_tracking', trackingId);
+    await setDoc(
+      trackRef,
+      {
+        ...telemetry,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn('[Firebase Firestore] Live tracking stream error:', err);
   }
 }
 
