@@ -13,6 +13,7 @@ import {
 import { api } from '../services/api';
 import { realtimeService } from '../services/realtimeService';
 import { sendFirestoreChatMessage } from '../services/firebase';
+import { deviceLocationService, DeviceLocationData } from '../services/deviceLocationService';
 import {
   CityOption,
   SUPPORTED_INDIAN_CITIES,
@@ -60,6 +61,13 @@ interface RideState {
   tripDistanceKm: number;
   tripEtaMinutes: number;
   rideOtp: string;
+
+  // Uber-like Live Device Telemetry
+  userLiveLocation: DeviceLocationData | null;
+  trackingMode: 'device_gps' | 'simulation';
+  setUserLiveLocation: (loc: DeviceLocationData | null) => void;
+  setTrackingMode: (mode: 'device_gps' | 'simulation') => void;
+  useDeviceLocationAsPickup: () => Promise<boolean>;
 
   // Actions
   setSelectedCity: (city: CityOption) => void;
@@ -175,6 +183,47 @@ export const useRideStore = create<RideState>((set, get) => ({
   tripDistanceKm: 14.5,
   tripEtaMinutes: 28,
   rideOtp: '4821',
+
+  // Uber-like Live Device GPS State
+  userLiveLocation: null,
+  trackingMode: 'device_gps',
+  setUserLiveLocation: (loc) => set({ userLiveLocation: loc }),
+  setTrackingMode: (mode) => set({ trackingMode: mode }),
+
+  useDeviceLocationAsPickup: async () => {
+    try {
+      const loc = await deviceLocationService.getCurrentLocation();
+      if (!loc) return false;
+
+      set({ userLiveLocation: loc });
+      const geocoded = await deviceLocationService.reverseGeocode(loc.latitude, loc.longitude);
+      const newPickup: LocationItem = {
+        id: `gps-pickup-${Date.now()}`,
+        name: geocoded.name || 'Current Device Location',
+        address: geocoded.address || `GPS: ${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}`,
+        city: geocoded.city || get().selectedCity.name,
+        state: geocoded.state || get().selectedCity.state,
+        category: 'popular',
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+      };
+
+      const drop = get().dropoffLocation;
+      const dist = drop ? calculateDistanceKm(loc.latitude, loc.longitude, drop.latitude, drop.longitude) : 6.0;
+      const eta = calculateEtaMinutes(dist);
+
+      set({
+        pickupLocation: newPickup,
+        tripDistanceKm: dist,
+        tripEtaMinutes: eta,
+      });
+
+      return true;
+    } catch (e) {
+      console.warn('Failed to use device location as pickup:', e);
+      return false;
+    }
+  },
 
   setSelectedCity: (city: CityOption) => {
     if (city.id === 'pan_india') {

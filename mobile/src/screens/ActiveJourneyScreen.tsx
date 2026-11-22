@@ -18,8 +18,9 @@ import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 import { LiveInteractiveMap, MapCoordinate } from '../components/LiveInteractiveMap';
 import { useRideStore } from '../store/useRideStore';
-import { generateRoutePoints } from '../services/indiaLocationService';
+import { generateRoutePoints, calculateDistanceKm, calculateEtaMinutes } from '../services/indiaLocationService';
 import { realtimeService } from '../services/realtimeService';
+import { deviceLocationService, DeviceLocationData } from '../services/deviceLocationService';
 
 export const ActiveJourneyScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
@@ -34,18 +35,24 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
     tripEtaMinutes,
     triggerSos,
     completeTrip,
+    userLiveLocation,
+    setUserLiveLocation,
   } = useRideStore();
+
+  const [trackingSource, setTrackingSource] = useState<'device_gps' | 'simulation'>('device_gps');
+  const [gpsLocked, setGpsLocked] = useState(false);
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
 
   const [etaRemaining, setEtaRemaining] = useState(tripEtaMinutes || 18);
   const [distRemaining, setDistRemaining] = useState(tripDistanceKm || 7.2);
-  const [liveSpeed, setLiveSpeed] = useState(38);
+  const [liveSpeed, setLiveSpeed] = useState(0);
   const [tripProgressPct, setTripProgressPct] = useState(0);
   const [tripPhase, setTripPhase] = useState<'approaching' | 'riding' | 'arrived'>('approaching');
   const [driverCoord, setDriverCoord] = useState<MapCoordinate>({
     latitude: activeDriver?.currentLat || pickupLocation.latitude - 0.004,
     longitude: activeDriver?.currentLng || pickupLocation.longitude - 0.003,
     bearing: 45,
-    speed: 38,
+    speed: 0,
   });
 
   // Dynamic route coordinates calculation
@@ -57,13 +64,90 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
     );
   }, [pickupLocation, dropoffLocation]);
 
-  // Real-time tracking subscription
+  // Real-time tracking from Device Live GPS or Simulated Stream
   useEffect(() => {
     realtimeService.connect('group_active_1');
 
-    // Subscribe to real-time telemetry from socket
+    let stopDeviceGps: (() => void) | null = null;
+
+    if (trackingSource === 'device_gps') {
+      deviceLocationService
+        .startLiveTracking(
+          (loc) => {
+            setGpsLocked(true);
+            setGpsAccuracy(loc.accuracy);
+            setLiveSpeed(loc.speedKmh);
+            setUserLiveLocation(loc);
+
+            setDriverCoord({
+              latitude: loc.latitude,
+              longitude: loc.longitude,
+              bearing: loc.heading ?? 0,
+              speed: loc.speedKmh,
+            });
+
+            // Broadcast telemetry for other passengers
+            realtimeService.broadcastLocation({
+              latitude: loc.latitude,
+              longitude: loc.longitude,
+              speedKmh: loc.speedKmh,
+              bearing: loc.heading ?? 0,
+            });
+
+            // Live recalculate distance to destination
+            if (dropoffLocation) {
+              const remDist = calculateDistanceKm(
+                loc.latitude,
+                loc.longitude,
+                dropoffLocation.latitude,
+                dropoffLocation.longitude
+              );
+              setDistRemaining(remDist);
+              setEtaRemaining(calculateEtaMinutes(remDist));
+
+              if (remDist < 0.1) {
+                setTripPhase('arrived');
+                setTripProgressPct(100);
+              } else {
+                setTripPhase('riding');
+                if (tripDistanceKm > 0) {
+                  const progress = Math.min(
+                    98,
+                    Math.max(5, Math.round(((tripDistanceKm - remDist) / tripDistanceKm) * 100))
+                  );
+                  setTripProgressPct(progress);
+                }
+              }
+            }
+          },
+          { timeInterval: 1200, distanceInterval: 2 }
+        )
+        .then((unsub) => {
+          stopDeviceGps = unsub;
+        });
+    } else {
+      // Simulation mode
+      setGpsLocked(false);
+      if (routePoints && routePoints.length > 1) {
+        realtimeService.startRideTrackingSimulation(routePoints, (tick) => {
+          setDriverCoord({
+            latitude: tick.latitude,
+            longitude: tick.longitude,
+            bearing: tick.bearing,
+            speed: tick.speedKmh,
+          });
+          setDistRemaining(tick.distanceRemainingKm);
+          setEtaRemaining(tick.etaMinutes);
+          setLiveSpeed(tick.speedKmh);
+          setTripProgressPct(tick.progressPct);
+          setTripPhase(tick.phase);
+        });
+      }
+    }
+
+    // Subscribe to incoming network telemetry
     const unsubTelemetry = realtimeService.on('DRIVER_TELEMETRY', (data: any) => {
-      if (data && data.latitude && data.longitude) {
+      if (data && data.latitude && data.longitude && trackingSource === 'simulation') {
         setDriverCoord({
           latitude: data.latitude,
           longitude: data.longitude,
@@ -73,28 +157,13 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
       }
     });
 
-    // Start high-frequency real-time simulation along route
-    if (routePoints && routePoints.length > 1) {
-      realtimeService.startRideTrackingSimulation(routePoints, (tick) => {
-        setDriverCoord({
-          latitude: tick.latitude,
-          longitude: tick.longitude,
-          bearing: tick.bearing,
-          speed: tick.speedKmh,
-        });
-        setDistRemaining(tick.distanceRemainingKm);
-        setEtaRemaining(tick.etaMinutes);
-        setLiveSpeed(tick.speedKmh);
-        setTripProgressPct(tick.progressPct);
-        setTripPhase(tick.phase);
-      });
-    }
-
     return () => {
-      unsubTelemetry();
+      if (stopDeviceGps) stopDeviceGps();
+      deviceLocationService.stopLiveTracking();
       realtimeService.stopSimulation();
+      unsubTelemetry();
     };
-  }, [routePoints]);
+  }, [trackingSource, routePoints, dropoffLocation, tripDistanceKm]);
 
   const handleShareTrip = async () => {
     try {
@@ -166,6 +235,43 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* Tracking Mode Pill Selector (Uber-style Device Live GPS vs Simulation) */}
+        <View style={styles.trackingModeRow}>
+          <TouchableOpacity
+            style={[
+              styles.trackingModePill,
+              trackingSource === 'device_gps' && { backgroundColor: colors.primary, borderColor: colors.primary },
+            ]}
+            onPress={() => setTrackingSource('device_gps')}
+          >
+            <Text
+              style={[
+                styles.trackingModePillText,
+                { color: trackingSource === 'device_gps' ? '#FFFFFF' : colors.textSecondary },
+              ]}
+            >
+              📡 Device Live GPS {gpsLocked ? '🟢' : '⚪'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.trackingModePill,
+              trackingSource === 'simulation' && { backgroundColor: colors.primary, borderColor: colors.primary },
+            ]}
+            onPress={() => setTrackingSource('simulation')}
+          >
+            <Text
+              style={[
+                styles.trackingModePillText,
+                { color: trackingSource === 'simulation' ? '#FFFFFF' : colors.textSecondary },
+              ]}
+            >
+              ⚡ Simulated Route
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {/* 1. LIVE MAP WITH REAL-TIME VEHICLE TELEMETRY */}
         <View style={styles.mapContainer}>
           <LiveInteractiveMap
@@ -184,10 +290,12 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
                 : undefined
             }
             driverLocation={driverCoord}
+            userLocation={userLiveLocation ? { latitude: userLiveLocation.latitude, longitude: userLiveLocation.longitude } : undefined}
             routePoints={routePoints}
             isTracking={true}
-            vehicleType="car"
-            height={270}
+            followDriver={true}
+            vehicleType={selectedVehicleTier as any || 'car'}
+            height={290}
             showNearbyDrivers={false}
           />
 
@@ -195,13 +303,17 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
           <View style={[styles.floatingStatusBanner, { backgroundColor: 'rgba(255, 255, 255, 0.96)', borderColor: colors.cardBorder }]}>
             <View style={{ flex: 1, marginRight: 8 }}>
               <View style={styles.liveIndicatorRow}>
-                <View style={styles.livePulseDot} />
+                <View style={[styles.livePulseDot, { backgroundColor: gpsLocked ? '#26B887' : '#5426C9' }]} />
                 <Text style={[styles.liveStatusText, { color: colors.primary }]}>
-                  {tripPhase === 'approaching'
+                  {trackingSource === 'device_gps'
+                    ? gpsLocked
+                      ? `LIVE GPS TRACKING • ±${gpsAccuracy ? Math.round(gpsAccuracy) : 4}m`
+                      : 'ACQUIRING DEVICE GPS...'
+                    : tripPhase === 'approaching'
                     ? 'DRIVER APPROACHING PICKUP'
                     : tripPhase === 'arrived'
                     ? 'ARRIVED AT DESTINATION'
-                    : 'LIVE IN PROGRESS'}
+                    : 'LIVE SIMULATED IN PROGRESS'}
                 </Text>
               </View>
               <Text style={[styles.progressTitle, { color: colors.textPrimary }]} numberOfLines={1}>
@@ -334,6 +446,28 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 40,
+  },
+  trackingModeRow: {
+    flexDirection: 'row',
+    marginHorizontal: SPACING.lg,
+    marginTop: 8,
+    marginBottom: 4,
+    gap: 8,
+  },
+  trackingModePill: {
+    flex: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#EAE5F3',
+    backgroundColor: '#FFFFFF',
+  },
+  trackingModePillText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   mapContainer: {
     position: 'relative',

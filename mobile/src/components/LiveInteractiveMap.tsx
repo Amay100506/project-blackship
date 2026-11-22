@@ -14,24 +14,28 @@ export interface LiveInteractiveMapProps {
   pickup: MapCoordinate;
   dropoff?: MapCoordinate;
   driverLocation?: MapCoordinate;
+  userLocation?: MapCoordinate;
   routePoints?: Array<[number, number]>;
   isTracking?: boolean;
   vehicleType?: 'cab' | 'auto' | 'carpool' | 'moto' | 'car' | 'bike';
   height?: number;
   showNearbyDrivers?: boolean;
   isPanIndia?: boolean;
+  followDriver?: boolean;
 }
 
 export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
   pickup,
   dropoff,
   driverLocation,
+  userLocation,
   routePoints = [],
   isTracking = false,
   vehicleType = 'cab',
   height = 280,
   showNearbyDrivers = true,
   isPanIndia = false,
+  followDriver = false,
 }) => {
   const webViewRef = useRef<WebView>(null);
 
@@ -50,21 +54,37 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
     }
   }, [vehicleType]);
 
-  // High-performance real-time telemetry injection without webview refresh
+  // High-performance real-time driver telemetry injection without webview refresh
   useEffect(() => {
     if (driverLocation && webViewRef.current) {
       const lat = driverLocation.latitude;
       const lng = driverLocation.longitude;
       const bearing = driverLocation.bearing || 0;
+      const speed = driverLocation.speed || 0;
       const jsCode = `
         if (window.updateDriverPosition) {
-          window.updateDriverPosition(${lat}, ${lng}, ${bearing});
+          window.updateDriverPosition(${lat}, ${lng}, ${bearing}, ${speed});
         }
         true;
       `;
       webViewRef.current.injectJavaScript(jsCode);
     }
-  }, [driverLocation?.latitude, driverLocation?.longitude, driverLocation?.bearing]);
+  }, [driverLocation?.latitude, driverLocation?.longitude, driverLocation?.bearing, driverLocation?.speed]);
+
+  // Real-time user device GPS position injection
+  useEffect(() => {
+    if (userLocation && webViewRef.current) {
+      const lat = userLocation.latitude;
+      const lng = userLocation.longitude;
+      const jsCode = `
+        if (window.updateUserPosition) {
+          window.updateUserPosition(${lat}, ${lng});
+        }
+        true;
+      `;
+      webViewRef.current.injectJavaScript(jsCode);
+    }
+  }, [userLocation?.latitude, userLocation?.longitude]);
 
   const mapHtml = useMemo(() => {
     const pickupLat = pickup.latitude;
@@ -72,6 +92,9 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
     const dropLat = dropoff ? dropoff.latitude : pickupLat + 0.02;
     const dropLon = dropoff ? dropoff.longitude : pickupLon + 0.02;
     const hasDrop = !!dropoff;
+    const hasUser = !!userLocation;
+    const initialUserLat = userLocation ? userLocation.latitude : pickupLat;
+    const initialUserLon = userLocation ? userLocation.longitude : pickupLon;
 
     // Simulated nearby commuter vehicles
     const nearbyVehicles = showNearbyDrivers
@@ -103,6 +126,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
     const hubsJson = JSON.stringify(panIndiaHubs);
     const initialDriverLat = driverLocation ? driverLocation.latitude : pickupLat - 0.004;
     const initialDriverLon = driverLocation ? driverLocation.longitude : pickupLon - 0.003;
+    const initialSpeed = driverLocation?.speed || 0;
 
     return `
       <!DOCTYPE html>
@@ -117,45 +141,45 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
           * { margin: 0; padding: 0; box-sizing: border-box; }
           html, body, #map { width: 100%; height: 100%; background: #F5F1FF; }
           
-          /* Custom Marker Pins - White Ship Purple & Clean System */
+          /* Custom Marker Pins - White Ship Uber-Style Telemetry */
           .pickup-pin {
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 34px;
-            height: 34px;
+            width: 32px;
+            height: 32px;
             background: #5426C9;
             border: 3px solid #FFFFFF;
             border-radius: 50%;
             box-shadow: 0 4px 14px rgba(84, 38, 201, 0.45);
             color: white;
-            font-size: 15px;
+            font-size: 14px;
             animation: pulse-ring 2.2s infinite;
           }
           .drop-pin {
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 34px;
-            height: 34px;
+            width: 32px;
+            height: 32px;
             background: #E85D75;
             border: 3px solid #FFFFFF;
             border-radius: 50%;
             box-shadow: 0 4px 14px rgba(232, 93, 117, 0.45);
             color: white;
-            font-size: 15px;
+            font-size: 14px;
           }
           .driver-pin {
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 42px;
-            height: 42px;
+            width: 44px;
+            height: 44px;
             background: #FFFFFF;
             border: 2.5px solid #5426C9;
             border-radius: 50%;
             box-shadow: 0 6px 18px rgba(84, 38, 201, 0.4);
-            font-size: 22px;
+            font-size: 23px;
             transition: transform 0.4s ease-out, box-shadow 0.3s ease;
           }
           .driver-pin:after {
@@ -170,6 +194,23 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             border-right: 5px solid transparent;
             border-bottom: 6px solid #5426C9;
           }
+          
+          /* Uber-style live device GPS blue dot with radar pulse */
+          .user-live-pin {
+            width: 20px;
+            height: 20px;
+            background: #007AFF;
+            border: 3.5px solid #FFFFFF;
+            border-radius: 50%;
+            box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.35);
+            animation: user-radar 2.2s infinite;
+          }
+          @keyframes user-radar {
+            0% { box-shadow: 0 0 0 0 rgba(0, 122, 255, 0.65); }
+            70% { box-shadow: 0 0 0 16px rgba(0, 122, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 122, 255, 0); }
+          }
+
           .nearby-pin {
             display: flex;
             align-items: center;
@@ -236,7 +277,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
           }
 
           .map-btn {
-            background: rgba(255, 255, 255, 0.95);
+            background: rgba(255, 255, 255, 0.96);
             border: 1.5px solid #5426C9;
             color: #5426C9;
             padding: 4px 8px;
@@ -252,6 +293,26 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             color: #FFFFFF;
           }
 
+          /* Floating Live Speedometer (Uber-Style) */
+          .speedometer-badge {
+            position: absolute;
+            bottom: 12px;
+            right: 12px;
+            z-index: 100;
+            background: rgba(33, 25, 54, 0.92);
+            color: #FFFFFF;
+            padding: 4px 9px;
+            border-radius: 12px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+          }
+
           @keyframes pulse-ring {
             0% { box-shadow: 0 0 0 0 rgba(84, 38, 201, 0.6); }
             70% { box-shadow: 0 0 0 14px rgba(84, 38, 201, 0); }
@@ -262,16 +323,24 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
         </style>
       </head>
       <body>
-        <div class="ola-badge">⚡ Ola Maps • Pan-India</div>
+        <div class="ola-badge">⚡ Ola Maps • Live GPS Tracking</div>
         <div class="map-toggle-bar">
-          <button class="map-btn" id="btn-pan">🇮🇳 Pan-India</button>
-          <button class="map-btn" id="btn-route">🎯 Route</button>
+          <button class="map-btn" id="btn-recenter" title="Follow Live Telemetry">🎯 Follow</button>
+          <button class="map-btn" id="btn-route">📍 Route</button>
+          <button class="map-btn" id="btn-pan">🇮🇳 India</button>
+        </div>
+        <div class="speedometer-badge">
+          🏎️ <span id="speed-val">${initialSpeed}</span> km/h
         </div>
         <div id="map"></div>
         <script>
           const OLA_KEY = 'SU7P5QvBqSycIUR9bqt0sJ8QsofxHYcBq43BiRQf';
           const OLA_STYLE = 'https://api.olamaps.io/tiles/vector/v1/styles/default-light-standard/style.json?api_key=' + OLA_KEY;
           const isPanMode = ${isPanIndia};
+          let isFollowActive = ${followDriver || isTracking};
+
+          let currentDriverLat = ${initialDriverLat};
+          let currentDriverLon = ${initialDriverLon};
 
           let useMapLibre = false;
           try {
@@ -289,7 +358,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               attributionControl: false,
               style: OLA_STYLE,
               center: isPanMode ? [78.9629, 21.7679] : [${pickupLon}, ${pickupLat}],
-              zoom: isPanMode ? 4.3 : 13.5,
+              zoom: isPanMode ? 4.3 : 14,
               transformRequest: function(url, resourceType) {
                 if (url.includes('api.olamaps.io') && !url.includes('api_key=')) {
                   const sep = url.includes('?') ? '&' : '?';
@@ -312,6 +381,24 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               dropEl.innerHTML = '🏁';
               new maplibregl.Marker({ element: dropEl }).setLngLat([${dropLon}, ${dropLat}]).addTo(map);
             }
+
+            // User Live Device GPS Marker
+            let userMarker = null;
+            if (${hasUser}) {
+              const userEl = document.createElement('div');
+              userEl.className = 'user-live-pin';
+              userMarker = new maplibregl.Marker({ element: userEl }).setLngLat([${initialUserLon}, ${initialUserLat}]).addTo(map);
+            }
+
+            window.updateUserPosition = function(lat, lon) {
+              if (!userMarker) {
+                const userEl = document.createElement('div');
+                userEl.className = 'user-live-pin';
+                userMarker = new maplibregl.Marker({ element: userEl }).setLngLat([lon, lat]).addTo(map);
+              } else {
+                userMarker.setLngLat([lon, lat]);
+              }
+            };
 
             // Pan-India Hub Markers
             const hubs = ${hubsJson};
@@ -390,7 +477,9 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
                 .addTo(map);
             }
 
-            window.updateDriverPosition = function(lat, lon, bearing) {
+            window.updateDriverPosition = function(lat, lon, bearing, speed) {
+              currentDriverLat = lat;
+              currentDriverLon = lon;
               if (!driverMarker) {
                 driverMarker = new maplibregl.Marker({ element: driverEl }).setLngLat([lon, lat]).addTo(map);
               } else {
@@ -400,17 +489,30 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               if (pinEl && typeof bearing === 'number') {
                 pinEl.style.transform = 'rotate(' + bearing + 'deg)';
               }
+              if (typeof speed === 'number') {
+                const spdEl = document.getElementById('speed-val');
+                if (spdEl) spdEl.innerText = Math.round(speed);
+              }
+              if (isFollowActive) {
+                map.easeTo({ center: [lon, lat], duration: 800 });
+              }
             };
 
             // Toggle view buttons
             document.getElementById('btn-pan').onclick = function() {
+              isFollowActive = false;
               map.flyTo({ center: [78.9629, 21.7679], zoom: 4.3 });
             };
             document.getElementById('btn-route').onclick = function() {
+              isFollowActive = false;
               const bounds = new maplibregl.LngLatBounds();
               bounds.extend([${pickupLon}, ${pickupLat}]);
               if (${hasDrop}) bounds.extend([${dropLon}, ${dropLat}]);
               map.fitBounds(bounds, { padding: 40, maxZoom: 14 });
+            };
+            document.getElementById('btn-recenter').onclick = function() {
+              isFollowActive = true;
+              map.flyTo({ center: [currentDriverLon, currentDriverLat], zoom: 16 });
             };
 
             setInterval(function() {
@@ -425,7 +527,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
           } else {
             // ── LEAFLET RASTER FALLBACK (Pure OSM Clean Tiles) ──
             const startCenter = isPanMode ? [21.7679, 78.9629] : [${pickupLat}, ${pickupLon}];
-            const startZoom = isPanMode ? 4 : 13;
+            const startZoom = isPanMode ? 4 : 14;
             const map = L.map('map', {
               zoomControl: false,
               attributionControl: false
@@ -438,8 +540,8 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             const pickupIcon = L.divIcon({
               className: 'custom-icon',
               html: '<div class="pickup-pin">📍</div>',
-              iconSize: [34, 34],
-              iconAnchor: [17, 17]
+              iconSize: [32, 32],
+              iconAnchor: [16, 16]
             });
             L.marker([${pickupLat}, ${pickupLon}], { icon: pickupIcon }).addTo(map);
 
@@ -447,11 +549,37 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               const dropIcon = L.divIcon({
                 className: 'custom-icon',
                 html: '<div class="drop-pin">🏁</div>',
-                iconSize: [34, 34],
-                iconAnchor: [17, 17]
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
               });
               L.marker([${dropLat}, ${dropLon}], { icon: dropIcon }).addTo(map);
             }
+
+            // User Live Device GPS Marker (Leaflet)
+            let userMarker = null;
+            if (${hasUser}) {
+              const userIcon = L.divIcon({
+                className: 'custom-icon',
+                html: '<div class="user-live-pin"></div>',
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+              });
+              userMarker = L.marker([${initialUserLat}, ${initialUserLon}], { icon: userIcon }).addTo(map);
+            }
+
+            window.updateUserPosition = function(lat, lon) {
+              if (!userMarker) {
+                const userIcon = L.divIcon({
+                  className: 'custom-icon',
+                  html: '<div class="user-live-pin"></div>',
+                  iconSize: [20, 20],
+                  iconAnchor: [10, 10]
+                });
+                userMarker = L.marker([lat, lon], { icon: userIcon }).addTo(map);
+              } else {
+                userMarker.setLatLng([lat, lon]);
+              }
+            };
 
             // Pan-India Hub Markers
             const hubs = ${hubsJson};
@@ -486,11 +614,17 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
 
             // Toggle view buttons
             document.getElementById('btn-pan').onclick = function() {
+              isFollowActive = false;
               map.setView([21.7679, 78.9629], 4);
             };
             document.getElementById('btn-route').onclick = function() {
+              isFollowActive = false;
               const bounds = L.latLngBounds([ [${pickupLat}, ${pickupLon}], [${dropLat}, ${dropLon}] ]);
               map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+            };
+            document.getElementById('btn-recenter').onclick = function() {
+              isFollowActive = true;
+              map.setView([currentDriverLat, currentDriverLon], 16);
             };
 
             const nearby = ${nearbyJson};
@@ -511,19 +645,21 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               const driverIcon = L.divIcon({
                 className: 'custom-icon',
                 html: '<div id="driver-pin-el" class="driver-pin">${vehicleEmoji}</div>',
-                iconSize: [42, 42],
-                iconAnchor: [21, 21]
+                iconSize: [44, 44],
+                iconAnchor: [22, 22]
               });
               driverMarker = L.marker([${initialDriverLat}, ${initialDriverLon}], { icon: driverIcon }).addTo(map);
             }
 
-            window.updateDriverPosition = function(lat, lon, bearing) {
+            window.updateDriverPosition = function(lat, lon, bearing, speed) {
+              currentDriverLat = lat;
+              currentDriverLon = lon;
               if (!driverMarker) {
                 const driverIcon = L.divIcon({
                   className: 'custom-icon',
                   html: '<div id="driver-pin-el" class="driver-pin">${vehicleEmoji}</div>',
-                  iconSize: [42, 42],
-                  iconAnchor: [21, 21]
+                  iconSize: [44, 44],
+                  iconAnchor: [22, 22]
                 });
                 driverMarker = L.marker([lat, lon], { icon: driverIcon }).addTo(map);
               } else {
@@ -533,13 +669,20 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               if (pinEl && typeof bearing === 'number') {
                 pinEl.style.transform = 'rotate(' + bearing + 'deg)';
               }
+              if (typeof speed === 'number') {
+                const spdEl = document.getElementById('speed-val');
+                if (spdEl) spdEl.innerText = Math.round(speed);
+              }
+              if (isFollowActive) {
+                map.panTo([lat, lon]);
+              }
             };
           }
         </script>
       </body>
       </html>
     `;
-  }, [pickup, dropoff, vehicleType, showNearbyDrivers, vehicleEmoji, isPanIndia]);
+  }, [pickup, dropoff, driverLocation, userLocation, vehicleType, showNearbyDrivers, vehicleEmoji, isPanIndia, followDriver]);
 
   const RNWebView = WebView as any;
 

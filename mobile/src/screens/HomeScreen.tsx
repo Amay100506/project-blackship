@@ -60,6 +60,8 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     tripDistanceKm,
     tripEtaMinutes,
     triggerSos,
+    userLiveLocation,
+    useDeviceLocationAsPickup,
   } = useRideStore();
 
   const [activeMode, setActiveMode] = useState<'find' | 'offer'>('find');
@@ -331,6 +333,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                   }
                 : undefined
             }
+            userLocation={userLiveLocation ? { latitude: userLiveLocation.latitude, longitude: userLiveLocation.longitude } : undefined}
             routePoints={routePoints}
             vehicleType={selectedVehicle}
             height={240}
@@ -354,7 +357,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             Where are you going?
           </Text>
 
-          {/* Pickup Row */}
+          {/* Pickup Row with GPS Auto-Detect */}
           <TouchableOpacity
             style={styles.locationInputRow}
             onPress={() => {
@@ -364,12 +367,24 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           >
             <View style={[styles.dotMarker, { backgroundColor: colors.primary }]} />
             <View style={styles.locationInputTexts}>
-              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>FROM</Text>
+              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>FROM (PICKUP)</Text>
               <Text style={[styles.inputValue, { color: colors.textPrimary }]} numberOfLines={1}>
                 {pickupLocation.name}
               </Text>
             </View>
-            <Text style={[styles.editPrompt, { color: colors.primary }]}>Change</Text>
+            <TouchableOpacity
+              style={[styles.useCurrentGpsChip, { backgroundColor: colors.surfaceLight, borderColor: colors.primary }]}
+              onPress={async () => {
+                const ok = await useDeviceLocationAsPickup();
+                if (!ok) {
+                  Alert.alert('GPS Location', 'Please enable location permissions to use live GPS position.');
+                }
+              }}
+            >
+              <Text style={styles.gpsChipIcon}>🎯</Text>
+              <Text style={[styles.gpsChipLabel, { color: colors.primary }]}>GPS</Text>
+            </TouchableOpacity>
+            <Text style={[styles.editPrompt, { color: colors.primary, marginLeft: 8 }]}>Change</Text>
           </TouchableOpacity>
 
           <View style={[styles.inputSeparator, { backgroundColor: colors.cardBorder }]} />
@@ -643,6 +658,33 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                 </TouchableOpacity>
               )}
             </View>
+
+            {/* Uber-Style Use Current Device Location Button */}
+            <TouchableOpacity
+              style={[styles.useCurrentGpsRow, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
+              onPress={async () => {
+                const ok = await useDeviceLocationAsPickup();
+                if (ok) {
+                  setSearchModalVisible(false);
+                  setSearchQuery('');
+                } else {
+                  Alert.alert('GPS Location', 'Unable to retrieve device GPS. Please enable location permissions in settings.');
+                }
+              }}
+            >
+              <View style={[styles.useGpsIconWrap, { backgroundColor: colors.primary }]}>
+                <Text style={{ fontSize: 15, color: '#FFFFFF' }}>🎯</Text>
+              </View>
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={[styles.useGpsTitle, { color: colors.primary }]}>
+                  Use Current Device Location (GPS)
+                </Text>
+                <Text style={[styles.useGpsSubtitle, { color: colors.textSecondary }]}>
+                  Live high-accuracy GPS fix with automatic road reverse geocoding
+                </Text>
+              </View>
+              <Text style={[styles.useGpsArrow, { color: colors.primary }]}>➔</Text>
+            </TouchableOpacity>
 
             {/* Quick Category Filter Pills */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.searchCategoryScroll} contentContainerStyle={styles.searchCategoryRow}>
@@ -1268,5 +1310,51 @@ const styles = StyleSheet.create({
   fareIntelChevron: {
     fontSize: 16,
     fontWeight: '700',
+  },
+  useCurrentGpsChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    marginLeft: 8,
+  },
+  gpsChipIcon: {
+    fontSize: 12,
+    marginRight: 3,
+  },
+  gpsChipLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  useCurrentGpsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.5,
+    marginTop: 10,
+    marginBottom: 6,
+  },
+  useGpsIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  useGpsTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  useGpsSubtitle: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  useGpsArrow: {
+    fontSize: 15,
+    fontWeight: '800',
+    marginLeft: 8,
   },
 });
