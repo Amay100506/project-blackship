@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidMessageData(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'text', 'timestamp'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'text', 'timestamp', 'avatar'])
+        && data.senderId is string && data.senderId.size() > 0 && data.senderId.size() <= 128
+        && data.senderName is string && data.senderName.size() > 0 && data.senderName.size() <= 100
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
+        && data.timestamp is timestamp
+        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 500));
+    }
+
+    // Ride group real-time chat collection
+    match /ride_groups/{groupId}/messages/{messageId} {
+      // Allow reading messages in the ride corridor
+      allow read: if true;
+
+      // Allow appending new messages with strict schema validation
+      allow create: if isValidMessageData(request.resource.data);
+
+      // Chat logs are immutable for commuter audit trail and safety
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Default deny for all other collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

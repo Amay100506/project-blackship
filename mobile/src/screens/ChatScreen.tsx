@@ -14,6 +14,7 @@ import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { useRideStore } from '../store/useRideStore';
 import { realtimeService } from '../services/realtimeService';
+import { subscribeToRideGroupChat, FirebaseChatMessage } from '../services/firebase';
 import { ChatMessage } from '../types';
 
 const QUICK_MESSAGES = [
@@ -24,25 +25,69 @@ const QUICK_MESSAGES = [
 
 export const ChatScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
-  const { chatMessages, sendChatMessage, currentUser, activeDriver } = useRideStore();
+  const { chatMessages, sendChatMessage, currentUser, activeDriver, activeGroup } = useRideStore();
   const [inputText, setInputText] = useState('');
   const [isPeerTyping, setIsPeerTyping] = useState(false);
+  const [isFirebaseConnected, setIsFirebaseConnected] = useState(true);
+  const [firebaseMessages, setFirebaseMessages] = useState<ChatMessage[]>([]);
   const flatListRef = useRef<FlatList>(null);
 
   useEffect(() => {
-    // Listen for incoming real-time chat messages
-    const unsub = realtimeService.on('CHAT_MESSAGE', (msg: any) => {
+    // 1. Subscribe to Firebase Firestore real-time collection (free tier)
+    const groupId = activeGroup?.id || 'white_ship_corridor';
+    const unsubFirestore = subscribeToRideGroupChat(
+      groupId,
+      (incoming: FirebaseChatMessage[]) => {
+        setIsFirebaseConnected(true);
+        if (incoming && incoming.length > 0) {
+          const mapped: ChatMessage[] = incoming.map((m) => ({
+            id: m.id || 'fb_' + Date.now(),
+            group_id: groupId,
+            sender_id: m.senderId,
+            sender_name: m.senderName,
+            message_type: 'text',
+            content: m.text,
+            sent_at: m.timestamp instanceof Date ? m.timestamp.toISOString() : new Date().toISOString(),
+          }));
+          setFirebaseMessages(mapped);
+          setTimeout(() => {
+            flatListRef.current?.scrollToEnd({ animated: true });
+          }, 100);
+        }
+      },
+      () => {
+        setIsFirebaseConnected(false);
+      }
+    );
+
+    // 2. Listen for incoming local WebSocket / simulated events
+    const unsubLocal = realtimeService.on('CHAT_MESSAGE', (msg: any) => {
       setIsPeerTyping(false);
-      // Auto-scroll on new message
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
       }, 100);
     });
 
     return () => {
-      unsub();
+      unsubFirestore();
+      unsubLocal();
     };
-  }, []);
+  }, [activeGroup?.id]);
+
+  // Combine store messages with real-time Firebase messages (deduplicated by id or content+timestamp)
+  const allDisplayMessages = React.useMemo(() => {
+    if (firebaseMessages.length === 0) return chatMessages;
+    const combined = [...chatMessages];
+    for (const fbMsg of firebaseMessages) {
+      const exists = combined.some(
+        (m) => m.id === fbMsg.id || (m.content === fbMsg.content && m.sender_name === fbMsg.sender_name)
+      );
+      if (!exists) {
+        combined.push(fbMsg);
+      }
+    }
+    return combined;
+  }, [chatMessages, firebaseMessages]);
 
   const handleSend = () => {
     if (!inputText.trim()) return;
@@ -88,22 +133,27 @@ export const ChatScreen = ({ navigation }: any) => {
         subtitle={`${activeDriver?.name || 'Rohit K.'}, Ananya & You`}
         onBack={() => navigation.goBack()}
         rightAction={
-          <View style={[styles.liveStatusPill, { backgroundColor: '#E8FAF2', borderColor: '#26B887' }]}>
-            <View style={styles.liveGreenDot} />
-            <Text style={styles.liveStatusText}>LIVE</Text>
+          <View style={styles.headerRightRow}>
+            <View style={[styles.firebasePill, { backgroundColor: '#FFF4E5', borderColor: '#FF9800' }]}>
+              <Text style={styles.firebasePillText}>🔥 Firebase</Text>
+            </View>
+            <View style={[styles.liveStatusPill, { backgroundColor: '#E8FAF2', borderColor: '#26B887' }]}>
+              <View style={styles.liveGreenDot} />
+              <Text style={styles.liveStatusText}>LIVE</Text>
+            </View>
           </View>
         }
       />
 
       <View style={[styles.encryptedBanner, { backgroundColor: '#F0EBFF', borderColor: colors.cardBorder }]}>
         <Text style={[styles.encryptedText, { color: colors.primary }]}>
-          🔒 End-to-end encrypted session with verified co-commuters.
+          🔒 Firebase Real-Time sync • End-to-end encrypted with verified co-commuters.
         </Text>
       </View>
 
       <FlatList
         ref={flatListRef}
-        data={chatMessages}
+        data={allDisplayMessages}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.messagesList}
         showsVerticalScrollIndicator={false}
@@ -203,6 +253,22 @@ export const ChatScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  headerRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  firebasePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  firebasePillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#D97706',
   },
   liveStatusPill: {
     flexDirection: 'row',

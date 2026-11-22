@@ -12,6 +12,7 @@ import {
 } from '../types';
 import { api } from '../services/api';
 import { realtimeService } from '../services/realtimeService';
+import { sendFirestoreChatMessage } from '../services/firebase';
 import {
   CityOption,
   SUPPORTED_INDIAN_CITIES,
@@ -405,6 +406,13 @@ export const useRideStore = create<RideState>((set, get) => ({
       chatMessages: [...state.chatMessages, newMsg],
     }));
     realtimeService.broadcastChat(newMsg);
+
+    // Sync to Firebase Firestore real-time collection (free tier)
+    sendFirestoreChatMessage(currentGroup?.id || 'white_ship_corridor', {
+      senderId: user?.id || 'self',
+      senderName: user?.name || 'Rahul Sharma',
+      text: content,
+    }).catch(() => null);
     if (currentGroup?.id) {
       try {
         await api.sendChatMessage(currentGroup.id, content);
