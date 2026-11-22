@@ -488,14 +488,18 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
 
                   <TouchableOpacity
                     style={[styles.smsBtn, { backgroundColor: colors.surfaceLight }]}
-                    onPress={() =>
+                    onPress={() => {
+                      const lat = pickupLocation?.latitude || 18.5913;
+                      const lng = pickupLocation?.longitude || 73.7389;
+                      const trackingUrl = `http://192.168.0.105:8080/track.html?id=test-${Date.now()}&lat=${lat}&lng=${lng}&name=${encodeURIComponent(currentUser?.name || 'Commuter')}&city=${encodeURIComponent(selectedCity?.name || 'Pune')}`;
                       sendEmergencySms(
                         [c.phone],
-                        `https://whiteship.app/track/test-${Date.now()}`,
+                        trackingUrl,
                         currentUser?.name || 'Commuter',
-                        selectedCity?.name || 'Pune'
-                      )
-                    }
+                        selectedCity?.name || 'Pune',
+                        { latitude: lat, longitude: lng }
+                      );
+                    }}
                     activeOpacity={0.7}
                   >
                     <Text style={{ fontSize: 14 }}>💬</Text>
