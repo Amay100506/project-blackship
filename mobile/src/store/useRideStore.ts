@@ -76,6 +76,9 @@ interface RideState {
   setTrackingMode: (mode: 'device_gps' | 'simulation') => void;
   setCurrentTripId: (id: string | null) => void;
   useDeviceLocationAsPickup: () => Promise<boolean>;
+  isDetectingCity: boolean;
+  detectedCityName: string | null;
+  detectCurrentCityAndLocation: () => Promise<{ city: string; state: string; name: string } | null>;
 
   // Actions
   setSelectedCity: (city: CityOption) => void;
@@ -171,10 +174,10 @@ export const useRideStore = create<RideState>((set, get) => ({
   isLoading: false,
   error: null,
 
-  // Pan-India initial state
-  selectedCity: SUPPORTED_INDIAN_CITIES[0], // Pan-India Nationwide
-  pickupLocation: PAN_INDIA_LOCATIONS[0], // Delhi IGI T3
-  dropoffLocation: PAN_INDIA_LOCATIONS[1], // Mumbai CSMT / BOM T2
+  // Pan-India initial state (Pune as default initial anchor before live GPS resolution)
+  selectedCity: SUPPORTED_INDIAN_CITIES[1] || SUPPORTED_INDIAN_CITIES[0], // Pune
+  pickupLocation: PAN_INDIA_LOCATIONS.find((p) => p.id === 'pn-1') || PAN_INDIA_LOCATIONS[0], // Wakad Datta Mandir
+  dropoffLocation: PAN_INDIA_LOCATIONS.find((p) => p.id === 'pn-2') || PAN_INDIA_LOCATIONS[1], // Hinjawadi Phase 3
   selectedVehicleTier: 'cab',
   activeDriver: {
     name: 'Suresh Patil',
@@ -189,17 +192,114 @@ export const useRideStore = create<RideState>((set, get) => ({
     currentLng: 73.755,
   },
   rideStatus: 'idle',
-  tripDistanceKm: 14.5,
-  tripEtaMinutes: 28,
+  tripDistanceKm: 6.8,
+  tripEtaMinutes: 16,
   rideOtp: '4821',
   currentTripId: null,
 
   // Uber-like Live Device GPS State
   userLiveLocation: null,
   trackingMode: 'device_gps',
+  isDetectingCity: false,
+  detectedCityName: null,
   setUserLiveLocation: (loc) => set({ userLiveLocation: loc }),
   setTrackingMode: (mode) => set({ trackingMode: mode }),
   setCurrentTripId: (id) => set({ currentTripId: id }),
+
+  detectCurrentCityAndLocation: async () => {
+    try {
+      set({ isDetectingCity: true });
+      const loc = await deviceLocationService.getCurrentLocation();
+      if (!loc) {
+        set({ isDetectingCity: false });
+        return null;
+      }
+
+      set({ userLiveLocation: loc });
+      const geocoded = await deviceLocationService.reverseGeocode(loc.latitude, loc.longitude);
+      const rawCity = geocoded.city || 'Pune';
+      const rawState = geocoded.state || 'Maharashtra';
+
+      // Match against known supported cities
+      let matchedCity = SUPPORTED_INDIAN_CITIES.find(
+        (c) =>
+          c.id !== 'pan_india' &&
+          (c.name.toLowerCase() === rawCity.toLowerCase() ||
+            rawCity.toLowerCase().includes(c.name.toLowerCase()) ||
+            c.name.toLowerCase().includes(rawCity.toLowerCase()))
+      );
+
+      // Geometric proximity fallback
+      if (!matchedCity) {
+        let minDistance = Infinity;
+        let closestCity: CityOption | null = null;
+        for (const city of SUPPORTED_INDIAN_CITIES) {
+          if (city.id === 'pan_india') continue;
+          const dist = calculateDistanceKm(loc.latitude, loc.longitude, city.center.latitude, city.center.longitude);
+          if (dist < minDistance && dist <= 75) {
+            minDistance = dist;
+            closestCity = city;
+          }
+        }
+        if (closestCity) {
+          matchedCity = closestCity;
+        }
+      }
+
+      const activeCity: CityOption = matchedCity || {
+        id: (rawCity || 'my_city').toLowerCase().replace(/[^a-z0-9]/g, '_'),
+        name: rawCity || 'Pune',
+        state: rawState || 'Maharashtra',
+        tagline: `${geocoded.name || rawCity} • Live GPS Area`,
+        center: { latitude: loc.latitude, longitude: loc.longitude },
+      };
+
+      const newPickup: LocationItem = {
+        id: `gps-pickup-${Date.now()}`,
+        name: geocoded.name || `${activeCity.name} Current Location`,
+        address: geocoded.address || `GPS: ${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}`,
+        city: activeCity.name,
+        state: activeCity.state,
+        category: 'popular',
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+      };
+
+      // Set dropoff to a realistic hub in that city if available
+      const cityPlaces = PAN_INDIA_LOCATIONS.filter(
+        (p) => p.city.toLowerCase() === activeCity.name.toLowerCase()
+      );
+      const drop = cityPlaces[1] || cityPlaces[0] || {
+        id: `${activeCity.id}-hub`,
+        name: `${activeCity.name} Tech & Commute Hub`,
+        address: `Central Hub, ${activeCity.name}`,
+        city: activeCity.name,
+        state: activeCity.state,
+        category: 'office',
+        latitude: loc.latitude + 0.045,
+        longitude: loc.longitude + 0.045,
+      };
+
+      const dist = calculateDistanceKm(loc.latitude, loc.longitude, drop.latitude, drop.longitude);
+      const eta = calculateEtaMinutes(dist);
+
+      set({
+        selectedCity: activeCity,
+        pickupLocation: newPickup,
+        dropoffLocation: drop,
+        tripDistanceKm: dist,
+        tripEtaMinutes: eta,
+        isDetectingCity: false,
+        detectedCityName: activeCity.name,
+      });
+
+      return { city: activeCity.name, state: activeCity.state, name: geocoded.name };
+    } catch (err) {
+      console.warn('Auto city detection error:', err);
+      set({ isDetectingCity: false });
+      return null;
+    }
+  },
 
   useDeviceLocationAsPickup: async () => {
     try {

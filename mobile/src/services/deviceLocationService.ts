@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import { api } from './api';
+import { SUPPORTED_INDIAN_CITIES, calculateDistanceKm } from './indiaLocationService';
 
 export interface DeviceLocationData {
   latitude: number;
@@ -366,15 +367,31 @@ class DeviceLocationService {
     lat: number,
     lng: number
   ): Promise<{ name: string; address: string; city: string; state: string }> {
+    // 1. Try finding closest known metropolitan center within 70km radius
+    let nearbyCity = '';
+    let nearbyState = '';
+    let minDistance = Infinity;
+    for (const city of SUPPORTED_INDIAN_CITIES) {
+      if (city.id === 'pan_india') continue;
+      const d = calculateDistanceKm(lat, lng, city.center.latitude, city.center.longitude);
+      if (d < minDistance && d <= 70) {
+        minDistance = d;
+        nearbyCity = city.name;
+        nearbyState = city.state;
+      }
+    }
+
     try {
       const olaRes = await api.reverseGeocodeOlaMaps(lat, lng);
       if (olaRes && olaRes.results && olaRes.results.length > 0) {
         const first = olaRes.results[0];
+        const detectedCity = first.city || nearbyCity || 'Pune';
+        const detectedState = first.state || nearbyState || 'Maharashtra';
         return {
-          name: first.name || first.formatted_address?.split(',')[0] || 'Current Location',
+          name: first.name || first.formatted_address?.split(',')[0] || `${detectedCity} Current Location`,
           address: first.formatted_address || 'Current GPS Location',
-          city: first.city || 'Pan-India',
-          state: first.state || 'India',
+          city: detectedCity,
+          state: detectedState,
         };
       }
     } catch {
@@ -385,13 +402,15 @@ class DeviceLocationService {
       const expoRes = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
       if (expoRes && expoRes.length > 0) {
         const item = expoRes[0];
-        const name = item.name || item.street || `${item.district || ''} ${item.subregion || ''}`.trim() || 'Current Location';
+        const name = item.name || item.street || `${item.district || ''} ${item.subregion || ''}`.trim() || `${nearbyCity || 'Current'} Location`;
         const address = `${item.streetNumber ? item.streetNumber + ' ' : ''}${item.street || ''}, ${item.subregion || item.city || ''}`.trim();
+        const detectedCity = item.city || item.subregion || item.district || nearbyCity || 'Pune';
+        const detectedState = item.region || nearbyState || 'Maharashtra';
         return {
           name: name,
           address: address.length > 2 ? address : 'Live GPS Pin',
-          city: item.city || item.subregion || 'India',
-          state: item.region || 'India',
+          city: detectedCity,
+          state: detectedState,
         };
       }
     } catch {
@@ -399,10 +418,10 @@ class DeviceLocationService {
     }
 
     return {
-      name: 'Current Location',
+      name: nearbyCity ? `${nearbyCity} Current Location` : 'Current Location',
       address: `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
-      city: 'India',
-      state: 'India',
+      city: nearbyCity || 'Pune',
+      state: nearbyState || 'Maharashtra',
     };
   }
 }

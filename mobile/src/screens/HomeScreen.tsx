@@ -63,7 +63,15 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     triggerSos,
     userLiveLocation,
     useDeviceLocationAsPickup,
+    isDetectingCity,
+    detectedCityName,
+    detectCurrentCityAndLocation,
   } = useRideStore();
+
+  React.useEffect(() => {
+    // Automatically detect user's city and GPS location on launch
+    detectCurrentCityAndLocation();
+  }, []);
 
   const [activeMode, setActiveMode] = useState<'find' | 'offer'>('find');
   const [selectedVehicle, setSelectedVehicle] = useState<'bike' | 'auto' | 'car' | 'cab'>('car');
@@ -255,14 +263,41 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           <View>
             <Text style={[styles.brandTitle, { color: colors.primary }]}>White Ship</Text>
             <TouchableOpacity
-              style={styles.citySelectorRow}
-              onPress={() => setCityModalVisible(true)}
+              style={[
+                styles.autoDetectedLocationPill,
+                {
+                  backgroundColor: colors.surfaceLight,
+                  borderColor: isDetectingCity ? colors.primary : colors.cardBorder,
+                },
+              ]}
+              onPress={async () => {
+                const res = await detectCurrentCityAndLocation();
+                if (res) {
+                  Alert.alert(
+                    '📍 Live GPS Location',
+                    `Detected City: ${res.city}, ${res.state}\nArea: ${res.name || res.city}\n\nYour commute corridor and pickup pin are automatically locked to your live location.`
+                  );
+                }
+              }}
               activeOpacity={0.7}
             >
-              <Text style={[styles.cityText, { color: colors.textSecondary }]}>
-                {selectedCity.name}
+              <View
+                style={[
+                  styles.gpsPulseDot,
+                  { backgroundColor: isDetectingCity ? '#F59E0B' : colors.success },
+                ]}
+              />
+              <Text
+                style={[styles.autoDetectedCityText, { color: colors.textPrimary }]}
+                numberOfLines={1}
+              >
+                {isDetectingCity
+                  ? 'Detecting City...'
+                  : (detectedCityName || selectedCity.name || 'Pune')}
               </Text>
-              <Text style={[styles.cityDropdownChevron, { color: colors.primary }]}> ▾</Text>
+              <View style={[styles.autoGpsBadge, { backgroundColor: '#E8FAF2' }]}>
+                <Text style={[styles.autoGpsBadgeText, { color: colors.success }]}>GPS</Text>
+              </View>
             </TouchableOpacity>
           </View>
         </View>
@@ -842,6 +877,37 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.4,
+  },
+  autoDetectedLocationPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    marginTop: 2,
+    gap: 5,
+    maxWidth: 200,
+  },
+  gpsPulseDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  autoDetectedCityText: {
+    fontSize: 12,
+    fontWeight: '700',
+    maxWidth: 125,
+  },
+  autoGpsBadge: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  autoGpsBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   citySelectorRow: {
     flexDirection: 'row',
