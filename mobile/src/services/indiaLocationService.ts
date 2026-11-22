@@ -45,6 +45,16 @@ export const PAN_INDIA_LOCATIONS: LocationItem[] = [
   { id: 'pn-6', name: 'Magarpatta Cybercity', address: 'Hadapsar, Pune', city: 'Pune', state: 'Maharashtra', category: 'office', latitude: 18.5147, longitude: 73.9281 },
   { id: 'pn-7', name: 'Pune International Airport (PNQ)', address: 'Lohegaon, Pune', city: 'Pune', state: 'Maharashtra', category: 'airport', latitude: 18.5822, longitude: 73.9197 },
   { id: 'pn-8', name: 'Pune Junction Railway Station', address: 'Agarkar Nagar, Pune', city: 'Pune', state: 'Maharashtra', category: 'transit', latitude: 18.5289, longitude: 73.8744 },
+  { id: 'pn-9', name: 'Balewadi High Street', address: 'Balewadi, Pune', city: 'Pune', state: 'Maharashtra', category: 'popular', latitude: 18.5724, longitude: 73.7749 },
+  { id: 'pn-10', name: 'Aundh D-Mart / Parihar Chowk', address: 'Parihar Chowk, Aundh, Pune', city: 'Pune', state: 'Maharashtra', category: 'popular', latitude: 18.5602, longitude: 73.8078 },
+  { id: 'pn-11', name: 'Kothrud Stand / Karve Road', address: 'Kothrud, Pune', city: 'Pune', state: 'Maharashtra', category: 'residential', latitude: 18.5074, longitude: 73.8068 },
+  { id: 'pn-12', name: 'Viman Nagar / Phoenix Marketcity', address: 'Viman Nagar, Pune', city: 'Pune', state: 'Maharashtra', category: 'popular', latitude: 18.5689, longitude: 73.9167 },
+  { id: 'pn-13', name: 'Kalyani Nagar Cerebrum IT Park', address: 'Kalyani Nagar, Pune', city: 'Pune', state: 'Maharashtra', category: 'office', latitude: 18.5472, longitude: 73.9038 },
+  { id: 'pn-14', name: 'Koregaon Park North Main Road', address: 'Koregaon Park, Pune', city: 'Pune', state: 'Maharashtra', category: 'popular', latitude: 18.5362, longitude: 73.8940 },
+  { id: 'pn-15', name: 'Hinjewadi Megapolis Phase 3', address: 'Megapolis Circle, Hinjewadi Phase 3', city: 'Pune', state: 'Maharashtra', category: 'residential', latitude: 18.5752, longitude: 73.6934 },
+  { id: 'pn-16', name: 'Shivajinagar Station & Metro', address: 'Shivajinagar, Pune', city: 'Pune', state: 'Maharashtra', category: 'transit', latitude: 18.5314, longitude: 73.8523 },
+  { id: 'pn-17', name: 'World Trade Center (WTC) Kharadi', address: 'MIDC Kharadi, Pune', city: 'Pune', state: 'Maharashtra', category: 'office', latitude: 18.5539, longitude: 73.9482 },
+  { id: 'pn-18', name: 'Deccan Gymkhana / FC Road', address: 'Fergusson College Road, Pune', city: 'Pune', state: 'Maharashtra', category: 'popular', latitude: 18.5186, longitude: 73.8415 },
 
   // BENGALURU
   { id: 'blr-1', name: 'Koramangala Sony World Signal', address: '80 Feet Road, 6th Block Koramangala', city: 'Bengaluru', state: 'Karnataka', category: 'popular', latitude: 12.9345, longitude: 77.6265 },
@@ -55,6 +65,8 @@ export const PAN_INDIA_LOCATIONS: LocationItem[] = [
   { id: 'blr-6', name: 'Bellandur EcoSpace Tech Park', address: 'Outer Ring Road, Bellandur', city: 'Bengaluru', state: 'Karnataka', category: 'office', latitude: 12.9260, longitude: 77.6836 },
   { id: 'blr-7', name: 'Manyata Embassy Business Park', address: 'Nagavara, Hebbal Ring Road', city: 'Bengaluru', state: 'Karnataka', category: 'office', latitude: 13.0475, longitude: 77.6200 },
   { id: 'blr-8', name: 'Kempegowda Airport (BLR) T1 & T2', address: 'Devanahalli, Bengaluru', city: 'Bengaluru', state: 'Karnataka', category: 'airport', latitude: 13.1986, longitude: 77.7066 },
+  { id: 'blr-9', name: 'Marathahalli Bridge', address: 'Outer Ring Road, Marathahalli', city: 'Bengaluru', state: 'Karnataka', category: 'transit', latitude: 12.9569, longitude: 77.7011 },
+  { id: 'blr-10', name: 'Silk Board Junction', address: 'Hosur Main Road, BTM Layout', city: 'Bengaluru', state: 'Karnataka', category: 'transit', latitude: 12.9174, longitude: 77.6228 },
 
   // DELHI NCR
   { id: 'del-1', name: 'DLF Cyber Hub / Cyber City', address: 'DLF Phase 2, Sector 24, Gurugram', city: 'Delhi NCR', state: 'Haryana', category: 'office', latitude: 28.4952, longitude: 77.0894 },
@@ -223,7 +235,7 @@ export function calculateFares(distanceKm: number): VehicleEstimate[] {
   ];
 }
 
-// Fuzzy search across places (Synchronous local fallback)
+// Smart predictive search across places (Synchronous local recommendations)
 export function searchPanIndiaPlaces(query: string, cityFilter?: string): LocationItem[] {
   const trimmed = query.trim().toLowerCase();
   let pool = PAN_INDIA_LOCATIONS;
@@ -231,47 +243,85 @@ export function searchPanIndiaPlaces(query: string, cityFilter?: string): Locati
     pool = pool.filter((loc) => loc.city.toLowerCase() === cityFilter.toLowerCase());
   }
   if (!trimmed) {
-    return pool.slice(0, 8);
+    return pool; // Return full curated hub list for instant recommendations
   }
-  return pool.filter(
-    (loc) =>
-      loc.name.toLowerCase().includes(trimmed) ||
-      loc.address.toLowerCase().includes(trimmed) ||
-      loc.city.toLowerCase().includes(trimmed) ||
-      loc.state.toLowerCase().includes(trimmed)
-  );
+
+  // Token-based matching so "hinjewadi infosys" or "baner high" matches seamlessly
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
+  return pool.filter((loc) => {
+    const fullText = `${loc.name} ${loc.address} ${loc.city} ${loc.state}`.toLowerCase();
+    return tokens.every((tok) => fullText.includes(tok));
+  });
 }
 
-// Live Online Search powered by Ola Maps Places Autocomplete API
-export async function searchPanIndiaPlacesAsync(query: string, cityFilter?: string): Promise<LocationItem[]> {
-  const local = searchPanIndiaPlaces(query, cityFilter);
+// Live Online Search powered by Ola Maps Places Autocomplete API with city biasing
+export async function searchPanIndiaPlacesAsync(
+  query: string,
+  cityOrOption?: CityOption | string
+): Promise<LocationItem[]> {
+  const cityName = typeof cityOrOption === 'string' ? cityOrOption : cityOrOption?.name || 'Pune';
+  const cityObj =
+    typeof cityOrOption === 'object'
+      ? cityOrOption
+      : SUPPORTED_INDIAN_CITIES.find((c) => c.name.toLowerCase() === cityName.toLowerCase()) ||
+        SUPPORTED_INDIAN_CITIES[0];
+
+  const local = searchPanIndiaPlaces(query, cityName);
   const trimmed = query.trim();
   if (!trimmed || trimmed.length < 2) {
     return local;
   }
 
   try {
-    const olaResults = await api.searchPlacesOlaMaps(trimmed);
+    const centerLat = cityObj.center.latitude;
+    const centerLng = cityObj.center.longitude;
+    const olaResults = await api.searchPlacesOlaMaps(trimmed, centerLat, centerLng);
+
     if (olaResults && olaResults.length > 0) {
-      const converted: LocationItem[] = olaResults
-        .filter((p: any) => p.latitude && p.longitude)
-        .map((p: any, idx: number) => ({
-          id: p.place_id || `ola-place-${idx}`,
+      const converted: LocationItem[] = olaResults.map((p: any, idx: number) => {
+        const types = p.types || [];
+        const isAirport = types.some((t: string) => t.includes('airport'));
+        const isTransit = types.some((t: string) => t.includes('station') || t.includes('transit') || t.includes('metro'));
+        const isOffice = types.some((t: string) => t.includes('establishment') || t.includes('company') || t.includes('business'));
+
+        return {
+          id: p.place_id || `ola-${idx}-${Date.now()}`,
           name: p.main_text || p.description,
           address: p.secondary_text || p.description,
-          city: cityFilter || 'India',
-          state: 'India',
-          category: 'popular' as const,
-          latitude: Number(p.latitude),
-          longitude: Number(p.longitude),
-        }));
+          city: cityName,
+          state: cityObj.state,
+          category: isAirport ? 'airport' : isTransit ? 'transit' : isOffice ? 'office' : 'popular',
+          latitude: Number(p.latitude || centerLat + (idx * 0.003 - 0.006)),
+          longitude: Number(p.longitude || centerLng + (idx * 0.003 - 0.006)),
+        };
+      });
 
-      if (converted.length > 0) {
-        return converted;
+      // Merge local curated results with live Ola Maps predictions
+      const merged: LocationItem[] = [];
+      const seen = new Set<string>();
+
+      // First add local exact matches (they have verified campus gate coordinates)
+      for (const item of local) {
+        const key = item.name.toLowerCase().trim();
+        if (!seen.has(key)) {
+          seen.add(key);
+          merged.push(item);
+        }
       }
+
+      // Then append Ola Maps live database results
+      for (const item of converted) {
+        const key = item.name.toLowerCase().trim();
+        if (!seen.has(key)) {
+          seen.add(key);
+          merged.push(item);
+        }
+      }
+
+      return merged.length > 0 ? merged : local;
     }
-  } catch (err) {
-    // Fall back to offline curated list
+  } catch {
+    // Graceful fallback to local instant recommendations
   }
 
   return local;

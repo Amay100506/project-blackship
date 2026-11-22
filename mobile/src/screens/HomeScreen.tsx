@@ -127,16 +127,26 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     );
   }, [pickupLocation, dropoffLocation]);
 
-  // Search Results with live Ola Maps Places Autocomplete
+  // Search Results with live Ola Maps Places Autocomplete & Debounce
   const [onlineResults, setOnlineResults] = useState<LocationItem[]>([]);
   const [isSearchingOnline, setIsSearchingOnline] = useState(false);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [searchCategoryFilter, setSearchCategoryFilter] = useState<'all' | 'office' | 'transit' | 'airport' | 'popular'>('all');
+
+  // Debounce search input to avoid race conditions and network flooding
+  React.useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 250);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
 
   React.useEffect(() => {
     let active = true;
-    const trimmed = searchQuery.trim();
+    const trimmed = debouncedQuery.trim();
     if (trimmed.length >= 2) {
       setIsSearchingOnline(true);
-      searchPanIndiaPlacesAsync(trimmed, selectedCity.name)
+      searchPanIndiaPlacesAsync(trimmed, selectedCity)
         .then((res) => {
           if (active) {
             setOnlineResults(res);
@@ -153,12 +163,29 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     return () => {
       active = false;
     };
-  }, [searchQuery, selectedCity.name]);
+  }, [debouncedQuery, selectedCity]);
 
+  // Merge and prioritize local recommendations + Ola Maps live results
   const searchResults = useMemo(() => {
-    if (onlineResults.length > 0) return onlineResults;
-    return searchPanIndiaPlaces(searchQuery, selectedCity.name);
-  }, [onlineResults, searchQuery, selectedCity]);
+    const local = searchPanIndiaPlaces(searchQuery, selectedCity.name);
+    let combined: LocationItem[] = [];
+
+    if (onlineResults.length > 0) {
+      combined = [...onlineResults];
+      for (const loc of local) {
+        if (!combined.some((c) => c.name.toLowerCase() === loc.name.toLowerCase())) {
+          combined.push(loc);
+        }
+      }
+    } else {
+      combined = local;
+    }
+
+    if (searchCategoryFilter !== 'all') {
+      return combined.filter((item) => item.category === searchCategoryFilter);
+    }
+    return combined;
+  }, [onlineResults, searchQuery, selectedCity, searchCategoryFilter]);
 
   const handleSelectLocation = (loc: LocationItem) => {
     if (activeSearchType === 'pickup') {
@@ -168,6 +195,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     }
     setSearchModalVisible(false);
     setSearchQuery('');
+    setSearchCategoryFilter('all');
   };
 
   const handleSearchSharedRides = () => {
@@ -585,29 +613,94 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           </View>
 
           <View style={[styles.searchFieldBox, { backgroundColor: colors.surface }]}>
-            <TextInput
-              style={[styles.searchTextInput, { backgroundColor: colors.surfaceLight, color: colors.textPrimary }]}
-              placeholder={`Search landmarks, tech parks in ${selectedCity.name}...`}
-              placeholderTextColor={colors.textMuted}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              autoFocus={true}
-            />
-            {isSearchingOnline ? (
-              <Text style={{ fontSize: 11, color: colors.primary, marginTop: 6, fontWeight: '600' }}>
-                ⚡ Searching Ola Maps live database...
-              </Text>
-            ) : (
-              <Text style={{ fontSize: 10, color: colors.textSecondary, marginTop: 4 }}>
-                Powered by Ola Maps Places & Geocoding
-              </Text>
-            )}
+            <View style={[styles.searchInputContainer, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
+              <Text style={styles.searchLeadingIcon}>🔍</Text>
+              <TextInput
+                style={[styles.searchTextInput, { color: colors.textPrimary }]}
+                placeholder={`Search any place, tech park, metro in ${selectedCity.name}...`}
+                placeholderTextColor={colors.textMuted}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                autoFocus={true}
+                returnKeyType="search"
+                clearButtonMode="while-editing"
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearSearchBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <Text style={[styles.clearSearchText, { color: colors.textSecondary }]}>✕</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Quick Category Filter Pills */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.searchCategoryScroll} contentContainerStyle={styles.searchCategoryRow}>
+              {[
+                { key: 'all', label: 'All Places', icon: '📍' },
+                { key: 'office', label: 'Tech Parks', icon: '🏢' },
+                { key: 'transit', label: 'Stations', icon: '🚆' },
+                { key: 'airport', label: 'Airports', icon: '✈️' },
+                { key: 'popular', label: 'Hubs', icon: '⭐' },
+              ].map((cat) => {
+                const isActive = searchCategoryFilter === cat.key;
+                return (
+                  <TouchableOpacity
+                    key={cat.key}
+                    style={[
+                      styles.searchCategoryChip,
+                      {
+                        backgroundColor: isActive ? colors.primary : colors.surfaceLight,
+                        borderColor: isActive ? colors.primary : colors.cardBorder,
+                      },
+                    ]}
+                    onPress={() => setSearchCategoryFilter(cat.key as any)}
+                  >
+                    <Text style={styles.searchCategoryIcon}>{cat.icon}</Text>
+                    <Text style={[styles.searchCategoryText, { color: isActive ? '#FFFFFF' : colors.textPrimary, fontWeight: isActive ? '700' : '500' }]}>
+                      {cat.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.searchStatusRow}>
+              {isSearchingOnline ? (
+                <Text style={{ fontSize: 11, color: colors.primary, fontWeight: '600' }}>
+                  ⚡ Live Ola Maps recommendations matching...
+                </Text>
+              ) : (
+                <Text style={{ fontSize: 11, color: colors.textSecondary }}>
+                  {searchQuery.trim().length >= 2
+                    ? `Found ${searchResults.length} places in ${selectedCity.name}`
+                    : `⚡ Recommended commute hubs in ${selectedCity.name}`}
+                </Text>
+              )}
+            </View>
           </View>
 
           <FlatList
             data={searchResults}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.searchResultList}
+            ListEmptyComponent={
+              <View style={styles.emptySearchContainer}>
+                <Text style={styles.emptySearchEmoji}>🔍</Text>
+                <Text style={[styles.emptySearchTitle, { color: colors.textPrimary }]}>
+                  No places found for "{searchQuery}"
+                </Text>
+                <Text style={[styles.emptySearchSubtitle, { color: colors.textSecondary }]}>
+                  Try searching for major corridors like Hinjewadi, Kharadi, Baner, or Railway Station.
+                </Text>
+                {searchCategoryFilter !== 'all' && (
+                  <TouchableOpacity
+                    style={[styles.resetFilterBtn, { backgroundColor: colors.primary }]}
+                    onPress={() => setSearchCategoryFilter('all')}
+                  >
+                    <Text style={styles.resetFilterText}>Show All Categories</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            }
             renderItem={({ item }) => (
               <TouchableOpacity
                 style={[styles.searchResultRow, { borderBottomColor: colors.cardBorder }]}
@@ -632,6 +725,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                     {item.address}, {item.city}
                   </Text>
                 </View>
+                <Text style={[styles.selectPlaceChevron, { color: colors.primary }]}>➔</Text>
               </TouchableOpacity>
             )}
           />
@@ -994,13 +1088,97 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   searchFieldBox: {
-    padding: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: '#ECEBFA',
+  },
+  searchInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.5,
+    paddingHorizontal: 12,
+  },
+  searchLeadingIcon: {
+    fontSize: 16,
+    marginRight: 8,
   },
   searchTextInput: {
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 14,
+    flex: 1,
     paddingVertical: 12,
     fontSize: 15,
+  },
+  clearSearchBtn: {
+    padding: 6,
+  },
+  clearSearchText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  searchCategoryScroll: {
+    marginTop: 10,
+  },
+  searchCategoryRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  searchCategoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  searchCategoryIcon: {
+    fontSize: 12,
+    marginRight: 4,
+  },
+  searchCategoryText: {
+    fontSize: 12,
+  },
+  searchStatusRow: {
+    marginTop: 8,
+  },
+  emptySearchContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+  },
+  emptySearchEmoji: {
+    fontSize: 40,
+    marginBottom: 12,
+  },
+  emptySearchTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  emptySearchSubtitle: {
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  resetFilterBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: RADIUS.full,
+  },
+  resetFilterText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  selectPlaceChevron: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginLeft: 8,
   },
   searchResultList: {
     paddingHorizontal: SPACING.lg,

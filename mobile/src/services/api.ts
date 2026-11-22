@@ -526,8 +526,43 @@ class ApiService {
 
   // Ola Maps Enterprise Suite
   async searchPlacesOlaMaps(query: string, lat?: number, lng?: number): Promise<any[]> {
+    const trimmed = query.trim();
+    if (!trimmed || trimmed.length < 2) return [];
+
+    const apiKey = 'SU7P5QvBqSycIUR9bqt0sJ8QsofxHYcBq43BiRQf';
+    let directUrl = `https://api.olamaps.io/places/v1/autocomplete?input=${encodeURIComponent(trimmed)}&api_key=${apiKey}`;
+    if (lat !== undefined && lng !== undefined) {
+      directUrl += `&location=${lat},${lng}`;
+    }
+
+    // 1. Direct fast client call with timeout to avoid hanging on mobile devices
     try {
-      const params = new URLSearchParams({ input: query });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      const fetchRes = await fetch(directUrl, { signal: controller.signal });
+      clearTimeout(timeoutId);
+      if (fetchRes.ok) {
+        const data = await fetchRes.json();
+        const predictions = data.predictions || [];
+        if (predictions.length > 0) {
+          return predictions.map((p: any) => ({
+            place_id: p.place_id || `ola-${Date.now()}`,
+            description: p.description || '',
+            main_text: p.structured_formatting?.main_text || p.description || '',
+            secondary_text: p.structured_formatting?.secondary_text || '',
+            latitude: p.geometry?.location?.lat,
+            longitude: p.geometry?.location?.lng,
+            types: p.types || [],
+          }));
+        }
+      }
+    } catch {
+      // Fall through to backend endpoint if direct fetch unavailable
+    }
+
+    // 2. Fallback to backend proxy
+    try {
+      const params = new URLSearchParams({ input: trimmed });
       if (lat !== undefined && lng !== undefined) {
         params.append('lat', String(lat));
         params.append('lng', String(lng));
@@ -535,24 +570,6 @@ class ApiService {
       const res = await this.request<any>(`/mobility/places/autocomplete?${params.toString()}`);
       return res.results || [];
     } catch {
-      // Direct client fallback to Ola Maps if backend offline
-      try {
-        const apiKey = 'SU7P5QvBqSycIUR9bqt0sJ8QsofxHYcBq43BiRQf';
-        const url = `https://api.olamaps.io/places/v1/autocomplete?input=${encodeURIComponent(query)}&api_key=${apiKey}`;
-        const fetchRes = await fetch(url);
-        if (fetchRes.ok) {
-          const data = await fetchRes.json();
-          return (data.predictions || []).map((p: any) => ({
-            place_id: p.place_id,
-            description: p.description,
-            main_text: p.structured_formatting?.main_text || p.description,
-            secondary_text: p.structured_formatting?.secondary_text || '',
-            latitude: p.geometry?.location?.lat,
-            longitude: p.geometry?.location?.lng,
-            types: p.types || [],
-          }));
-        }
-      } catch {}
       return [];
     }
   }
