@@ -115,6 +115,17 @@ export async function sendFirestoreChatMessage(
   }
 ): Promise<string | null> {
   try {
+    // 1. Guard check: Reject message if temporary ride group has completed / closed
+    const groupDocRef = doc(db, 'ride_groups', groupId);
+    const groupSnap = await getDoc(groupDocRef);
+    if (groupSnap.exists()) {
+      const data = groupSnap.data();
+      if (data.status === 'completed' || data.is_temporary_closed) {
+        console.warn('[Firebase Firestore] Temporary group is closed. Message rejected under DPDP compliance.');
+        return null;
+      }
+    }
+
     const messagesCollection = collection(db, 'ride_groups', groupId, 'messages');
     const docRef = await addDoc(messagesCollection, {
       senderId: message.senderId,
@@ -150,6 +161,32 @@ export async function closeTemporaryRideGroup(groupId: string): Promise<boolean>
   } catch (error) {
     console.warn('[Firebase Firestore] Error closing temporary ride group:', error);
     return false;
+  }
+}
+
+/**
+ * Listen for real-time lifecycle status of a temporary ride group.
+ * Notifies all co-riders immediately when the ride completes so the group chat is auto-disabled.
+ */
+export function subscribeToRideGroupStatus(
+  groupId: string,
+  onStatusChange: (status: { status?: string; is_temporary_closed?: boolean; closedAt?: any }) => void
+): Unsubscribe {
+  try {
+    const groupDocRef = doc(db, 'ride_groups', groupId);
+    return onSnapshot(groupDocRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        onStatusChange({
+          status: data.status,
+          is_temporary_closed: data.is_temporary_closed,
+          closedAt: data.closedAt,
+        });
+      }
+    });
+  } catch (err) {
+    console.warn('[Firebase Firestore] Group status subscription error:', err);
+    return () => {};
   }
 }
 

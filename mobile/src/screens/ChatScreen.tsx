@@ -14,7 +14,11 @@ import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { useRideStore } from '../store/useRideStore';
 import { realtimeService } from '../services/realtimeService';
-import { subscribeToRideGroupChat, FirebaseChatMessage } from '../services/firebase';
+import {
+  subscribeToRideGroupChat,
+  subscribeToRideGroupStatus,
+  FirebaseChatMessage,
+} from '../services/firebase';
 import { ChatMessage } from '../types';
 
 const QUICK_MESSAGES = [
@@ -38,10 +42,12 @@ export const ChatScreen = ({ navigation }: any) => {
   const [isPeerTyping, setIsPeerTyping] = useState(false);
   const [isFirebaseConnected, setIsFirebaseConnected] = useState(true);
   const [firebaseMessages, setFirebaseMessages] = useState<ChatMessage[]>([]);
+  const [remoteGroupClosed, setRemoteGroupClosed] = useState(false);
   const flatListRef = useRef<FlatList>(null);
 
   // Ephemeral Group check: temporary groups automatically close once the ride finishes
   const isGroupClosed =
+    remoteGroupClosed ||
     rideStatus === 'completed' ||
     activeGroup?.status === 'completed' ||
     Boolean(activeGroup?.is_temporary_closed);
@@ -74,7 +80,14 @@ export const ChatScreen = ({ navigation }: any) => {
       }
     );
 
-    // 2. Listen for incoming local WebSocket / simulated events
+    // 2. Subscribe to Group Lifecycle Status (Auto-closes when ride completes)
+    const unsubGroupStatus = subscribeToRideGroupStatus(groupId, (statusData) => {
+      if (statusData?.status === 'completed' || statusData?.is_temporary_closed) {
+        setRemoteGroupClosed(true);
+      }
+    });
+
+    // 3. Listen for incoming local WebSocket / simulated events
     const unsubLocal = realtimeService.on('CHAT_MESSAGE', (msg: any) => {
       setIsPeerTyping(false);
       setTimeout(() => {
@@ -84,6 +97,7 @@ export const ChatScreen = ({ navigation }: any) => {
 
     return () => {
       unsubFirestore();
+      unsubGroupStatus();
       unsubLocal();
     };
   }, [activeGroup?.id]);
