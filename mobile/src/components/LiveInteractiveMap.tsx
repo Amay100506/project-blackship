@@ -19,6 +19,7 @@ export interface LiveInteractiveMapProps {
   vehicleType?: 'cab' | 'auto' | 'carpool' | 'moto' | 'car' | 'bike';
   height?: number;
   showNearbyDrivers?: boolean;
+  isPanIndia?: boolean;
 }
 
 export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
@@ -30,6 +31,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
   vehicleType = 'cab',
   height = 280,
   showNearbyDrivers = true,
+  isPanIndia = false,
 }) => {
   const webViewRef = useRef<WebView>(null);
 
@@ -71,7 +73,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
     const dropLon = dropoff ? dropoff.longitude : pickupLon + 0.02;
     const hasDrop = !!dropoff;
 
-    // Nearby simulated commuter vehicles around pickup
+    // Simulated nearby commuter vehicles
     const nearbyVehicles = showNearbyDrivers
       ? [
           { lat: pickupLat + 0.0035, lon: pickupLon + 0.0028, icon: '🚗' },
@@ -81,8 +83,24 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
         ]
       : [];
 
+    // Major Pan-India mobility nodes with active commuter network counts
+    const panIndiaHubs = [
+      { name: 'Delhi NCR', lat: 28.6139, lon: 77.2090, count: '142' },
+      { name: 'Mumbai', lat: 19.0760, lon: 72.8777, count: '188' },
+      { name: 'Pune', lat: 18.5204, lon: 73.8567, count: '96' },
+      { name: 'Bengaluru', lat: 12.9716, lon: 77.5946, count: '210' },
+      { name: 'Hyderabad', lat: 17.3850, lon: 78.4867, count: '115' },
+      { name: 'Chennai', lat: 13.0827, lon: 80.2707, count: '84' },
+      { name: 'Kolkata', lat: 22.5726, lon: 88.3639, count: '72' },
+      { name: 'Ahmedabad', lat: 23.0225, lon: 72.5714, count: '65' },
+      { name: 'Jaipur', lat: 26.9124, lon: 75.7873, count: '48' },
+      { name: 'Chandigarh', lat: 30.7333, lon: 76.7794, count: '39' },
+      { name: 'Kochi', lat: 9.9312, lon: 76.2673, count: '44' },
+    ];
+
     const polylineJson = JSON.stringify(routePoints);
     const nearbyJson = JSON.stringify(nearbyVehicles);
+    const hubsJson = JSON.stringify(panIndiaHubs);
     const initialDriverLat = driverLocation ? driverLocation.latitude : pickupLat - 0.004;
     const initialDriverLon = driverLocation ? driverLocation.longitude : pickupLon - 0.003;
 
@@ -166,6 +184,28 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             transition: all 0.5s ease-out;
           }
 
+          .hub-pin {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(84, 38, 201, 0.92);
+            color: #FFFFFF;
+            padding: 3px 6px;
+            border-radius: 12px;
+            border: 2px solid #FFFFFF;
+            box-shadow: 0 2px 10px rgba(84, 38, 201, 0.5);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+            cursor: pointer;
+          }
+          .hub-count {
+            font-size: 8px;
+            color: #E0D3FF;
+            font-weight: 600;
+          }
+
           .ola-badge {
             position: absolute;
             top: 10px;
@@ -173,7 +213,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             z-index: 100;
             background: rgba(255, 255, 255, 0.95);
             border: 1.5px solid #EAE5F3;
-            padding: 4px 8px;
+            padding: 4px 10px;
             border-radius: 12px;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             font-size: 10px;
@@ -186,6 +226,32 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             pointer-events: none;
           }
 
+          .map-toggle-bar {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 100;
+            display: flex;
+            gap: 6px;
+          }
+
+          .map-btn {
+            background: rgba(255, 255, 255, 0.95);
+            border: 1.5px solid #5426C9;
+            color: #5426C9;
+            padding: 4px 8px;
+            border-radius: 14px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            box-shadow: 0 2px 8px rgba(84, 38, 201, 0.2);
+            cursor: pointer;
+          }
+          .map-btn:active {
+            background: #5426C9;
+            color: #FFFFFF;
+          }
+
           @keyframes pulse-ring {
             0% { box-shadow: 0 0 0 0 rgba(84, 38, 201, 0.6); }
             70% { box-shadow: 0 0 0 14px rgba(84, 38, 201, 0); }
@@ -193,19 +259,19 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
           }
           
           .leaflet-control-attribution, .maplibregl-ctrl-attrib { display: none !important; }
-          .leaflet-bar a, .maplibregl-ctrl-group button {
-            background-color: #FFFFFF !important;
-            color: #5426C9 !important;
-            border-bottom: 1px solid #EAE5F3 !important;
-          }
         </style>
       </head>
       <body>
-        <div class="ola-badge">⚡ Ola Maps</div>
+        <div class="ola-badge">⚡ Ola Maps • Pan-India</div>
+        <div class="map-toggle-bar">
+          <button class="map-btn" id="btn-pan">🇮🇳 Pan-India</button>
+          <button class="map-btn" id="btn-route">🎯 Route</button>
+        </div>
         <div id="map"></div>
         <script>
           const OLA_KEY = 'SU7P5QvBqSycIUR9bqt0sJ8QsofxHYcBq43BiRQf';
           const OLA_STYLE = 'https://api.olamaps.io/tiles/vector/v1/styles/default-light-standard/style.json?api_key=' + OLA_KEY;
+          const isPanMode = ${isPanIndia};
 
           let useMapLibre = false;
           try {
@@ -222,8 +288,8 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               container: 'map',
               attributionControl: false,
               style: OLA_STYLE,
-              center: [${pickupLon}, ${pickupLat}],
-              zoom: 14,
+              center: isPanMode ? [78.9629, 21.7679] : [${pickupLon}, ${pickupLat}],
+              zoom: isPanMode ? 4.3 : 13.5,
               transformRequest: function(url, resourceType) {
                 if (url.includes('api.olamaps.io') && !url.includes('api_key=')) {
                   const sep = url.includes('?') ? '&' : '?';
@@ -232,8 +298,6 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
                 return { url: url };
               }
             });
-
-            map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
             // Pickup Marker
             const pickupEl = document.createElement('div');
@@ -248,6 +312,18 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               dropEl.innerHTML = '🏁';
               new maplibregl.Marker({ element: dropEl }).setLngLat([${dropLon}, ${dropLat}]).addTo(map);
             }
+
+            // Pan-India Hub Markers
+            const hubs = ${hubsJson};
+            hubs.forEach(function(h) {
+              const el = document.createElement('div');
+              el.className = 'hub-pin';
+              el.innerHTML = '<span>' + h.name + '</span><span class="hub-count">' + h.count + ' rides</span>';
+              el.onclick = function() {
+                map.flyTo({ center: [h.lon, h.lat], zoom: 12 });
+              };
+              new maplibregl.Marker({ element: el }).setLngLat([h.lon, h.lat]).addTo(map);
+            });
 
             // Route Polyline
             map.on('load', function() {
@@ -280,16 +356,13 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
                   }
                 });
 
-                const bounds = new maplibregl.LngLatBounds();
-                bounds.extend([${pickupLon}, ${pickupLat}]);
-                bounds.extend([${dropLon}, ${dropLat}]);
-                coordinates.forEach(function(c) { bounds.extend(c); });
-                map.fitBounds(bounds, { padding: 40 });
-              } else if (${hasDrop}) {
-                const bounds = new maplibregl.LngLatBounds();
-                bounds.extend([${pickupLon}, ${pickupLat}]);
-                bounds.extend([${dropLon}, ${dropLat}]);
-                map.fitBounds(bounds, { padding: 40 });
+                if (!isPanMode) {
+                  const bounds = new maplibregl.LngLatBounds();
+                  bounds.extend([${pickupLon}, ${pickupLat}]);
+                  bounds.extend([${dropLon}, ${dropLat}]);
+                  coordinates.forEach(function(c) { bounds.extend(c); });
+                  map.fitBounds(bounds, { padding: 40, maxZoom: 15 });
+                }
               }
             });
 
@@ -329,6 +402,17 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               }
             };
 
+            // Toggle view buttons
+            document.getElementById('btn-pan').onclick = function() {
+              map.flyTo({ center: [78.9629, 21.7679], zoom: 4.3 });
+            };
+            document.getElementById('btn-route').onclick = function() {
+              const bounds = new maplibregl.LngLatBounds();
+              bounds.extend([${pickupLon}, ${pickupLat}]);
+              if (${hasDrop}) bounds.extend([${dropLon}, ${dropLat}]);
+              map.fitBounds(bounds, { padding: 40, maxZoom: 14 });
+            };
+
             setInterval(function() {
               nearbyMarkers.forEach(function(m) {
                 const pos = m.getLngLat();
@@ -339,18 +423,17 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             }, 3000);
 
           } else {
-            // ── LEAFLET RASTER FALLBACK ──
+            // ── LEAFLET RASTER FALLBACK (Pure OSM Clean Tiles) ──
+            const startCenter = isPanMode ? [21.7679, 78.9629] : [${pickupLat}, ${pickupLon}];
+            const startZoom = isPanMode ? 4 : 13;
             const map = L.map('map', {
               zoomControl: false,
               attributionControl: false
-            }).setView([${pickupLat}, ${pickupLon}], 14);
+            }).setView(startCenter, startZoom);
 
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-              maxZoom: 19,
-              subdomains: ['a', 'b', 'c']
+              maxZoom: 19
             }).addTo(map);
-
-            L.control.zoom({ position: 'topright' }).addTo(map);
 
             const pickupIcon = L.divIcon({
               className: 'custom-icon',
@@ -370,6 +453,21 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
               L.marker([${dropLat}, ${dropLon}], { icon: dropIcon }).addTo(map);
             }
 
+            // Pan-India Hub Markers
+            const hubs = ${hubsJson};
+            hubs.forEach(function(h) {
+              const hubIcon = L.divIcon({
+                className: 'custom-icon',
+                html: '<div class="hub-pin"><span>' + h.name + '</span><span class="hub-count">' + h.count + ' rides</span></div>',
+                iconSize: [80, 32],
+                iconAnchor: [40, 16]
+              });
+              const m = L.marker([h.lat, h.lon], { icon: hubIcon }).addTo(map);
+              m.on('click', function() {
+                map.setView([h.lat, h.lon], 12);
+              });
+            });
+
             const rawRoute = ${polylineJson};
             if (rawRoute && rawRoute.length > 0) {
               L.polyline(rawRoute, {
@@ -380,9 +478,20 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
                 lineJoin: 'round'
               }).addTo(map);
 
-              const bounds = L.latLngBounds([ [${pickupLat}, ${pickupLon}], [${dropLat}, ${dropLon}], ...rawRoute ]);
-              map.fitBounds(bounds, { padding: [40, 40] });
+              if (!isPanMode) {
+                const bounds = L.latLngBounds([ [${pickupLat}, ${pickupLon}], [${dropLat}, ${dropLon}], ...rawRoute ]);
+                map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+              }
             }
+
+            // Toggle view buttons
+            document.getElementById('btn-pan').onclick = function() {
+              map.setView([21.7679, 78.9629], 4);
+            };
+            document.getElementById('btn-route').onclick = function() {
+              const bounds = L.latLngBounds([ [${pickupLat}, ${pickupLon}], [${dropLat}, ${dropLon}] ]);
+              map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+            };
 
             const nearby = ${nearbyJson};
             const nearbyMarkers = [];
@@ -429,11 +538,8 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
         </script>
       </body>
       </html>
-        </script>
-      </body>
-      </html>
     `;
-  }, [pickup, dropoff, vehicleType, showNearbyDrivers, vehicleEmoji]);
+  }, [pickup, dropoff, vehicleType, showNearbyDrivers, vehicleEmoji, isPanIndia]);
 
   const RNWebView = WebView as any;
 

@@ -548,11 +548,12 @@ class ApiService {
           return predictions.map((p: any) => ({
             place_id: p.place_id || `ola-${Date.now()}`,
             description: p.description || '',
-            main_text: p.structured_formatting?.main_text || p.description || '',
+            main_text: p.structured_formatting?.main_text || p.description?.split(',')[0] || p.description || '',
             secondary_text: p.structured_formatting?.secondary_text || '',
             latitude: p.geometry?.location?.lat,
             longitude: p.geometry?.location?.lng,
             types: p.types || [],
+            terms: p.terms || [],
           }));
         }
       }

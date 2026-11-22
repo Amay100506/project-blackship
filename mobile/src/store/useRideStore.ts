@@ -155,9 +155,9 @@ export const useRideStore = create<RideState>((set, get) => ({
   error: null,
 
   // Pan-India initial state
-  selectedCity: SUPPORTED_INDIAN_CITIES[0], // Pune default
-  pickupLocation: PAN_INDIA_LOCATIONS[0], // Wakad Bridge
-  dropoffLocation: PAN_INDIA_LOCATIONS[1], // Infosys Phase 2
+  selectedCity: SUPPORTED_INDIAN_CITIES[0], // Pan-India Nationwide
+  pickupLocation: PAN_INDIA_LOCATIONS[0], // Delhi IGI T3
+  dropoffLocation: PAN_INDIA_LOCATIONS[1], // Mumbai CSMT / BOM T2
   selectedVehicleTier: 'cab',
   activeDriver: {
     name: 'Suresh Patil',
@@ -165,18 +165,33 @@ export const useRideStore = create<RideState>((set, get) => ({
     rating: 4.94,
     vehicleModel: 'White Maruti WagonR VXi',
     plateNumber: 'MH 14 GH 7821',
-    companyAffiliation: 'Infosys Verified Commuter',
+    companyAffiliation: 'White Ship Verified Commuter',
     phone: '+91 98230 44123',
     startOtp: '4821',
     currentLat: 18.595,
     currentLng: 73.755,
   },
   rideStatus: 'idle',
-  tripDistanceKm: 7.8,
-  tripEtaMinutes: 16,
+  tripDistanceKm: 14.5,
+  tripEtaMinutes: 28,
   rideOtp: '4821',
 
   setSelectedCity: (city: CityOption) => {
+    if (city.id === 'pan_india') {
+      const pickup = PAN_INDIA_LOCATIONS[0];
+      const dropoff = PAN_INDIA_LOCATIONS[1];
+      const dist = calculateDistanceKm(pickup.latitude, pickup.longitude, dropoff.latitude, dropoff.longitude);
+      const eta = calculateEtaMinutes(dist);
+      set({
+        selectedCity: city,
+        pickupLocation: pickup,
+        dropoffLocation: dropoff,
+        tripDistanceKm: dist,
+        tripEtaMinutes: eta,
+      });
+      return;
+    }
+
     // Find default pickup and dropoff in that city
     const cityPlaces = PAN_INDIA_LOCATIONS.filter(
       (p) => p.city.toLowerCase() === city.name.toLowerCase()

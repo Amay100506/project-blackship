@@ -167,10 +167,11 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
   // Merge and prioritize local recommendations + Ola Maps live results
   const searchResults = useMemo(() => {
-    const local = searchPanIndiaPlaces(searchQuery, selectedCity.name);
+    const isPan = selectedCity.id === 'pan_india';
+    const local = searchPanIndiaPlaces(searchQuery, isPan ? 'pan_india' : selectedCity.name);
     let combined: LocationItem[] = [];
 
-    if (onlineResults.length > 0) {
+    if (searchQuery.trim().length >= 2 && onlineResults.length > 0) {
       combined = [...onlineResults];
       for (const loc of local) {
         if (!combined.some((c) => c.name.toLowerCase() === loc.name.toLowerCase())) {
@@ -334,12 +335,15 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             vehicleType={selectedVehicle}
             height={240}
             showNearbyDrivers={true}
+            isPanIndia={selectedCity.id === 'pan_india'}
           />
 
           <View style={styles.liveIndicatorBadge}>
             <View style={styles.liveGreenPulse} />
             <Text style={styles.liveIndicatorText}>
-              Live Commuters in {selectedCity.name} • {tripEtaMinutes} mins route
+              {selectedCity.id === 'pan_india'
+                ? `Live Commuters across Pan-India • ${tripEtaMinutes} mins route`
+                : `Live Commuters in ${selectedCity.name} • ${tripEtaMinutes} mins route`}
             </Text>
           </View>
         </View>
@@ -401,7 +405,8 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             <TouchableOpacity
               style={[styles.shortcutChip, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
               onPress={() => {
-                const work = searchPanIndiaPlaces('Park', selectedCity.name)[0] || searchPanIndiaPlaces('Campus', selectedCity.name)[0];
+                const isPan = selectedCity.id === 'pan_india';
+                const work = searchPanIndiaPlaces('Park', isPan ? 'pan_india' : selectedCity.name)[0] || searchPanIndiaPlaces('Campus', isPan ? 'pan_india' : selectedCity.name)[0];
                 if (work) setDropoffLocation(work);
               }}
             >
@@ -412,7 +417,8 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             <TouchableOpacity
               style={[styles.shortcutChip, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
               onPress={() => {
-                const airport = searchPanIndiaPlaces('Airport', selectedCity.name)[0];
+                const isPan = selectedCity.id === 'pan_india';
+                const airport = searchPanIndiaPlaces('Airport', isPan ? 'pan_india' : selectedCity.name)[0];
                 if (airport) setDropoffLocation(airport);
               }}
             >
@@ -423,7 +429,8 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             <TouchableOpacity
               style={[styles.shortcutChip, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}
               onPress={() => {
-                const metro = searchPanIndiaPlaces('Metro', selectedCity.name)[0] || searchPanIndiaPlaces('Station', selectedCity.name)[0];
+                const isPan = selectedCity.id === 'pan_india';
+                const metro = searchPanIndiaPlaces('Station', isPan ? 'pan_india' : selectedCity.name)[0] || searchPanIndiaPlaces('Metro', isPan ? 'pan_india' : selectedCity.name)[0];
                 if (metro) setDropoffLocation(metro);
               }}
             >
@@ -555,6 +562,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => {
                 const isCurrent = selectedCity.id === item.id;
+                const isPan = item.id === 'pan_india';
                 return (
                   <TouchableOpacity
                     style={[
@@ -569,9 +577,9 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                       setCityModalVisible(false);
                     }}
                   >
-                    <View>
-                      <Text style={[styles.cityRowName, { color: colors.textPrimary }]}>
-                        {item.name}, {item.state}
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.cityRowName, { color: isPan ? colors.primary : colors.textPrimary, fontWeight: isPan ? '800' : '700' }]}>
+                        {isPan ? '🇮🇳 ' : '🏙️ '}{item.name}{isPan ? '' : `, ${item.state}`}
                       </Text>
                       <Text style={[styles.cityRowTagline, { color: colors.textSecondary }]}>
                         {item.tagline}
@@ -617,7 +625,11 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               <Text style={styles.searchLeadingIcon}>🔍</Text>
               <TextInput
                 style={[styles.searchTextInput, { color: colors.textPrimary }]}
-                placeholder={`Search any place, tech park, metro in ${selectedCity.name}...`}
+                placeholder={
+                  selectedCity.id === 'pan_india'
+                    ? 'Search any city, airport, tech park, station in India...'
+                    : `Search any place, tech park, metro in ${selectedCity.name}...`
+                }
                 placeholderTextColor={colors.textMuted}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -666,13 +678,13 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             <View style={styles.searchStatusRow}>
               {isSearchingOnline ? (
                 <Text style={{ fontSize: 11, color: colors.primary, fontWeight: '600' }}>
-                  ⚡ Live Ola Maps recommendations matching...
+                  ⚡ Live Ola Maps recommendations matching across India...
                 </Text>
               ) : (
                 <Text style={{ fontSize: 11, color: colors.textSecondary }}>
                   {searchQuery.trim().length >= 2
-                    ? `Found ${searchResults.length} places in ${selectedCity.name}`
-                    : `⚡ Recommended commute hubs in ${selectedCity.name}`}
+                    ? `Found ${searchResults.length} places across ${selectedCity.id === 'pan_india' ? 'Pan-India' : selectedCity.name}`
+                    : `⚡ Recommended commute hubs across ${selectedCity.id === 'pan_india' ? 'Pan-India' : selectedCity.name}`}
                 </Text>
               )}
             </View>
@@ -689,7 +701,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                   No places found for "{searchQuery}"
                 </Text>
                 <Text style={[styles.emptySearchSubtitle, { color: colors.textSecondary }]}>
-                  Try searching for major corridors like Hinjewadi, Kharadi, Baner, or Railway Station.
+                  Try searching for cities like Mumbai, Delhi, Bengaluru, Pune, or corridors like Hinjewadi, Cyber City, BKC, or Airport.
                 </Text>
                 {searchCategoryFilter !== 'all' && (
                   <TouchableOpacity
