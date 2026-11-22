@@ -257,6 +257,9 @@ export interface CloudUserProfile {
   phone: string;
   name: string;
   email?: string;
+  age?: number;
+  profession?: string;
+  gender?: string;
   preferredVehicle?: string;
   avgRating: number;
   totalRides: number;

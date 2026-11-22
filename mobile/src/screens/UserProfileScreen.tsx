@@ -8,18 +8,29 @@ import { useRideStore } from '../store/useRideStore';
 
 export const UserProfileScreen = ({ navigation }: any) => {
   const { colors, isDark, toggleTheme } = useTheme();
-  const { currentUser } = useRideStore();
+  const { currentUser, logout } = useRideStore();
 
-  const user = currentUser || {
-    name: 'Rahul Sharma',
-    phone: '+919820011001',
-    email: 'rahul.sharma@tcs.com',
-    avg_rating: 4.9,
-    total_rides: 42,
+  const user = currentUser?.name ? currentUser : {
+    name: 'Verified Commuter',
+    phone: '+91 98200 00000',
+    email: 'commuter@whiteship.in',
+    age: 26,
+    profession: 'Software Engineer',
+    gender: 'male' as const,
+    avg_rating: 5.0,
+    total_rides: 1,
     is_verified: true,
-    preferred_vehicle: 'cab',
-    home_address: 'Wakad Chowk, Pune',
-    work_address: 'TCS Sahyadri Park, Hinjewadi Phase 3',
+    preferred_vehicle: 'cab' as const,
+    home_address: 'Wakad, Pune',
+    work_address: 'Hinjewadi Phase 3, Pune',
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'Auth' }],
+    });
   };
 
   return (
@@ -41,14 +52,26 @@ export const UserProfileScreen = ({ navigation }: any) => {
         {/* Profile Dossier Hero */}
         <Card variant="highlight" style={[styles.profileCard, { backgroundColor: colors.surface }]}>
           <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-            <Text style={styles.avatarText}>{user.name?.[0] || 'R'}</Text>
+            <Text style={styles.avatarText}>{user.name?.[0] || 'C'}</Text>
           </View>
           <View style={styles.nameRow}>
             <Text style={[styles.name, { color: colors.textPrimary }]}>{user.name}</Text>
             {user.is_verified && <Text style={[styles.verifiedTick, { color: colors.success }]}> ✓</Text>}
           </View>
           <Text style={[styles.phone, { color: colors.textSecondary }]}>{user.phone}</Text>
-          <Text style={[styles.email, { color: colors.textMuted }]}>{user.email || 'corporate.user@tcs.com'}</Text>
+          {user.email ? (
+            <Text style={[styles.email, { color: colors.textMuted }]}>{user.email}</Text>
+          ) : null}
+
+          {/* Profession & Demographics Pill Box */}
+          <View style={[styles.demographicsBox, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
+            <Text style={[styles.demographicsText, { color: colors.textPrimary }]}>
+              💼 {user.profession || 'Corporate Professional'}
+            </Text>
+            <Text style={[styles.demographicsSub, { color: colors.textSecondary }]}>
+              🎂 {user.age ? `${user.age} yrs` : '20s'} • {user.gender === 'female' ? 'Female' : user.gender === 'male' ? 'Male' : 'Commuter'}
+            </Text>
+          </View>
 
           <View style={styles.badgeRow}>
             <Badge label="PHONE OTP VERIFIED" variant="success" />
@@ -137,6 +160,15 @@ export const UserProfileScreen = ({ navigation }: any) => {
             <Text style={[styles.navArrow, { color: colors.textMuted }]}>›</Text>
           </View>
         </Card>
+
+        {/* LOG OUT / SWITCH ACCOUNT BUTTON */}
+        <TouchableOpacity
+          style={[styles.logoutBtn, { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}
+          onPress={handleLogout}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.logoutBtnText}>🚪 Log Out / Change Profile</Text>
+        </TouchableOpacity>
       </ScrollView>
     </View>
   );
@@ -145,6 +177,37 @@ export const UserProfileScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  demographicsBox: {
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    marginTop: 10,
+    marginBottom: 6,
+  },
+  demographicsText: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  demographicsSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  logoutBtn: {
+    marginTop: 18,
+    paddingVertical: 14,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoutBtnText: {
+    color: '#DC2626',
+    fontSize: 14,
+    fontWeight: '800',
   },
   settingsBtn: {
     width: 36,

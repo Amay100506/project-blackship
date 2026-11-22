@@ -91,6 +91,15 @@ interface RideState {
   resetRideBooking: () => void;
 
   loginWithPhone: (phone: string, name?: string) => Promise<void>;
+  registerUserProfile: (profile: {
+    phone: string;
+    name: string;
+    email?: string;
+    age?: number;
+    profession?: string;
+    gender?: 'male' | 'female' | 'other' | 'prefer_not_to_say';
+  }) => Promise<void>;
+  logout: () => void;
   loginDemoUser: (name?: string) => Promise<void>;
   fetchProfile: () => Promise<void>;
   createJourney: (data: any) => Promise<Journey>;
@@ -107,14 +116,16 @@ interface RideState {
 
 export const useRideStore = create<RideState>((set, get) => ({
   currentUser: {
-    id: 'in_user_1',
-    phone: '+919820011001',
-    name: 'Rahul Sharma',
-    email: 'rahul.sharma@tcs.com',
-    gender: 'male',
-    avg_rating: 4.95,
-    total_rides: 48,
-    is_verified: true,
+    id: '',
+    phone: '',
+    name: '',
+    email: '',
+    age: undefined,
+    profession: '',
+    gender: 'prefer_not_to_say',
+    avg_rating: 5.0,
+    total_rides: 0,
+    is_verified: false,
     preferred_vehicle: 'cab',
   },
   activeJourney: null,
@@ -126,21 +137,12 @@ export const useRideStore = create<RideState>((set, get) => ({
   chatMessages: [
     {
       id: 'msg_1',
-      group_id: 'demo_group',
-      sender_id: 'in_user_2',
-      sender_name: 'Ananya Deshmukh',
+      group_id: 'corridor_group',
+      sender_id: 'matched_lead',
+      sender_name: 'Lead Commuter',
       message_type: 'text',
-      content: 'Hey! I am at the pickup point. Driver is arriving in 2 mins.',
+      content: 'Hey! I am at the common meetup landmark. Ready to share the ride.',
       sent_at: new Date(Date.now() - 4 * 60000).toISOString(),
-    },
-    {
-      id: 'msg_2',
-      group_id: 'demo_group',
-      sender_id: 'in_user_1',
-      sender_name: 'Rahul Sharma',
-      message_type: 'text',
-      content: 'Great! I am right next to the entrance gate. Let’s share the ride.',
-      sent_at: new Date(Date.now() - 2 * 60000).toISOString(),
     },
   ],
   fareSummary: {
@@ -180,13 +182,13 @@ export const useRideStore = create<RideState>((set, get) => ({
   dropoffLocation: PAN_INDIA_LOCATIONS.find((p) => p.id === 'pn-2') || PAN_INDIA_LOCATIONS[1], // Hinjawadi Phase 3
   selectedVehicleTier: 'cab',
   activeDriver: {
-    name: 'Suresh Patil',
-    avatar: '👨‍✈️',
-    rating: 4.94,
-    vehicleModel: 'White Maruti WagonR VXi',
-    plateNumber: 'MH 14 GH 7821',
-    companyAffiliation: 'White Ship Verified Commuter',
-    phone: '+91 98230 44123',
+    name: 'Booking Lead Commuter',
+    avatar: '👨‍💼',
+    rating: 4.96,
+    vehicleModel: 'Maruti Suzuki Dzire',
+    plateNumber: 'MH 14 Corridor',
+    companyAffiliation: 'Corporate Verified Commuter',
+    phone: '+91 98200 00000',
     startOtp: '4821',
     currentLat: 18.595,
     currentLng: 73.755,
@@ -415,8 +417,8 @@ export const useRideStore = create<RideState>((set, get) => ({
     const tripId = `trip_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`;
 
     const driverInfo: ActiveDriverInfo = {
-      name: tierId === 'women_only' ? 'Pooja Kulkarni' : 'Suresh Patil',
-      avatar: tierId === 'women_only' ? '👩‍✈️' : '👨‍✈️',
+      name: tierId === 'women_only' ? 'Pooja K. (Women-Only Lead)' : 'Assigned Lead Commuter',
+      avatar: tierId === 'women_only' ? '👩‍💼' : '👨‍💼',
       rating: 4.96,
       vehicleModel: tierId === 'shared_auto' ? 'Bajaj Compact Auto (CNG)' : tierId === 'moto' ? 'Hero Splendor Plus' : 'White Maruti WagonR VXi',
       plateNumber: city === 'Bengaluru' ? 'KA 03 MN 9284' : city === 'Delhi NCR' ? 'DL 1C AA 3042' : city === 'Mumbai' ? 'MH 02 CR 6120' : 'MH 14 GH 7821',
@@ -511,8 +513,10 @@ export const useRideStore = create<RideState>((set, get) => ({
       id: userId,
       phone: `+91 ${cleanPhone}`,
       name: existing?.name || name,
-      email: `${cleanPhone}@whiteship.commute`,
-      gender: 'other',
+      email: existing?.email || `${cleanPhone}@whiteship.commute`,
+      gender: (existing?.gender as any) || 'prefer_not_to_say',
+      age: existing?.age,
+      profession: existing?.profession || 'Verified Commuter',
       avg_rating: existing?.avgRating || 4.95,
       total_rides: existing?.totalRides || 1,
       is_verified: true,
@@ -524,6 +528,10 @@ export const useRideStore = create<RideState>((set, get) => ({
       id: userId,
       phone: `+91 ${cleanPhone}`,
       name: profileUser.name,
+      email: profileUser.email,
+      age: profileUser.age,
+      profession: profileUser.profession,
+      gender: profileUser.gender,
       avgRating: profileUser.avg_rating,
       totalRides: profileUser.total_rides,
       isVerified: true,
@@ -536,7 +544,75 @@ export const useRideStore = create<RideState>((set, get) => ({
     });
   },
 
-  loginDemoUser: async (name = 'Rahul Sharma') => {
+  registerUserProfile: async (profile: {
+    phone: string;
+    name: string;
+    email?: string;
+    age?: number;
+    profession?: string;
+    gender?: 'male' | 'female' | 'other' | 'prefer_not_to_say';
+  }) => {
+    set({ isLoading: true, error: null });
+    const cleanPhone = profile.phone.replace(/[^0-9]/g, '');
+    const userId = `in_user_${cleanPhone || Date.now()}`;
+
+    const newUser: User = {
+      id: userId,
+      phone: `+91 ${cleanPhone}`,
+      name: profile.name.trim(),
+      email: profile.email?.trim() || `${cleanPhone}@whiteship.commute`,
+      age: profile.age,
+      profession: profile.profession?.trim() || 'Verified Commuter',
+      gender: profile.gender || 'prefer_not_to_say',
+      avg_rating: 5.0,
+      total_rides: 1,
+      is_verified: true,
+      preferred_vehicle: 'cab',
+    };
+
+    try {
+      await saveCloudUserProfile({
+        id: userId,
+        phone: newUser.phone,
+        name: newUser.name,
+        email: newUser.email,
+        age: newUser.age,
+        profession: newUser.profession,
+        gender: newUser.gender,
+        preferredVehicle: 'cab',
+        avgRating: newUser.avg_rating,
+        totalRides: newUser.total_rides,
+        isVerified: true,
+      });
+    } catch (err) {
+      console.warn('Could not save user profile to cloud Firestore:', err);
+    }
+
+    set({
+      currentUser: newUser,
+      isLoading: false,
+    });
+  },
+
+  logout: () => {
+    set({
+      currentUser: {
+        id: '',
+        phone: '',
+        name: '',
+        email: '',
+        age: undefined,
+        profession: '',
+        gender: 'prefer_not_to_say',
+        avg_rating: 5.0,
+        total_rides: 0,
+        is_verified: false,
+        preferred_vehicle: 'cab',
+      },
+    });
+  },
+
+  loginDemoUser: async (name = 'Verified Commuter') => {
     await get().loginWithPhone('9820011001', name);
   },
 
@@ -647,7 +723,7 @@ export const useRideStore = create<RideState>((set, get) => ({
       id: 'msg_' + Date.now(),
       group_id: currentGroup?.id || 'demo_group',
       sender_id: user?.id || 'self',
-      sender_name: user?.name || 'Rahul Sharma',
+      sender_name: user?.name || 'Verified Commuter',
       message_type: 'text',
       content,
       sent_at: new Date().toISOString(),
@@ -660,7 +736,7 @@ export const useRideStore = create<RideState>((set, get) => ({
     // Sync to Firebase Firestore real-time collection (free tier)
     sendFirestoreChatMessage(currentGroup?.id || 'white_ship_corridor', {
       senderId: user?.id || 'self',
-      senderName: user?.name || 'Rahul Sharma',
+      senderName: user?.name || 'Verified Commuter',
       text: content,
     }).catch(() => null);
     if (currentGroup?.id) {

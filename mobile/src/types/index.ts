@@ -7,6 +7,8 @@ export interface User {
   phone: string;
   name: string;
   email?: string;
+  age?: number;
+  profession?: string;
   gender?: 'male' | 'female' | 'other' | 'prefer_not_to_say';
   profile_photo_url?: string;
   home_address?: string;

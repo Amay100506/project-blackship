@@ -386,12 +386,12 @@ class RealtimeService {
   private triggerSimulatedChatReply(userMessage: string) {
     const lower = userMessage.toLowerCase();
     let reply = 'Sounds good! See you in the ride.';
-    let sender = 'Ananya Deshmukh';
+    let sender = 'Matched Co-Rider';
 
     if (lower.includes('pickup') || lower.includes('where') || lower.includes('gate') || lower.includes('here')) {
-      reply = 'I am right by the main gate wearing a blue jacket! The driver is turning into the lane.';
+      reply = 'I am right by the main gate! The cab is arriving shortly.';
     } else if (lower.includes('otp') || lower.includes('pin')) {
-      reply = 'Got the PIN! I will share with Rohit once the car arrives.';
+      reply = 'Got the coordination details! Let’s meet at the pickup point.';
     } else if (lower.includes('delay') || lower.includes('wait') || lower.includes('min')) {
       reply = 'No problem at all, take your time! We have a comfortable 10 min window.';
     } else if (lower.includes('traffic') || lower.includes('route')) {

@@ -18,7 +18,7 @@ const UPI_APPS = [
 
 export const FareSummaryScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
-  const { selectedCity, tripDistanceKm, selectedVehicleTier, activeDriver, resetRideBooking } = useRideStore();
+  const { selectedCity, tripDistanceKm, selectedVehicleTier, activeDriver, currentUser, resetRideBooking } = useRideStore();
   const [rating, setRating] = useState(5);
   const [selectedUpi, setSelectedUpi] = useState('gpay');
   const [settled, setSettled] = useState(false);
@@ -60,8 +60,8 @@ export const FareSummaryScreen = ({ navigation }: any) => {
           totalFare={currentEstimate.originalFareRupees}
           riderADistanceKm={tripDistanceKm}
           riderBDistanceKm={Math.max(1, tripDistanceKm - 0.4)}
-          riderAName="You (Rahul Sharma)"
-          riderBName={activeDriver?.name || 'Suresh Patil'}
+          riderAName={`You (${currentUser?.name || 'Commuter'})`}
+          riderBName={activeDriver?.name || 'Matched Co-Rider'}
           vehicleCategory={currentEstimate.name}
         />
 

@@ -1,16 +1,23 @@
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Dimensions, StatusBar, Image } from 'react-native';
 import { RADIUS, SPACING } from '../theme';
+import { useRideStore } from '../store/useRideStore';
 
 const { width } = Dimensions.get('window');
 
 export const SplashScreen = ({ navigation }: any) => {
+  const currentUser = useRideStore((s) => s.currentUser);
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      navigation.replace('MainTabs');
+      if (currentUser?.name && currentUser?.phone) {
+        navigation.replace('MainTabs');
+      } else {
+        navigation.replace('Auth');
+      }
     }, 1800);
     return () => clearTimeout(timer);
-  }, [navigation]);
+  }, [navigation, currentUser]);
 
   return (
     <View style={styles.container}>

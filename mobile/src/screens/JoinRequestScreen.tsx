@@ -40,7 +40,7 @@ export const JoinRequestScreen = ({ route, navigation }: any) => {
             <Badge label="Seats Open" variant="success" size="sm" />
           </View>
           <Text style={[styles.sub, { color: colors.textSecondary }]}>
-            Lead Commuter: {item?.user || item?.userName || 'Rohit Kulkarni'}
+            Lead Commuter: {item?.user || item?.userName || 'Corporate Commuter'}
           </Text>
 
           <View style={[styles.summaryBox, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>

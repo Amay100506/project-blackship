@@ -21,9 +21,9 @@ export const MatchingDetailsScreen = ({ navigation, route }: any) => {
   const [loading, setLoading] = useState(false);
 
   const rideInfo = {
-    userName: route?.params?.userName || 'Rohit Kulkarni',
+    userName: route?.params?.userName || 'Corporate Commuter',
     userRating: route?.params?.userRating || 4.96,
-    userOrg: route?.params?.userOrg || 'Infosys Corporate Verified',
+    userOrg: route?.params?.userOrg || 'Verified Commuter',
     vehicleModel: route?.params?.vehicleModel || 'Maruti Baleno (Petrol)',
     seatsOpen: route?.params?.seatsOpen || 2,
     sharedFareInr: route?.params?.sharedFareInr || 95,

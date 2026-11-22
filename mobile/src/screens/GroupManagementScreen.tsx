@@ -18,13 +18,13 @@ const LIFECYCLE_STEPS = [
 
 export const GroupManagementScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
-  const { activeDriver } = useRideStore();
+  const { activeDriver, currentUser } = useRideStore();
   const [currentStepIndex, setCurrentStepIndex] = useState(3); // CONFIRMED
 
   const MEMBERS = [
-    { id: '1', name: 'Rahul Sharma (You)', role: 'Lead Rider', status: 'Confirmed', verified: true, avatar: '🧑‍💼' },
-    { id: '2', name: 'Ananya Deshmukh', role: 'Co-rider', status: 'Confirmed', verified: true, avatar: '👩‍💼' },
-    { id: '3', name: activeDriver?.name || 'Rohit Kulkarni', role: 'Driver', status: 'Assigned', verified: true, avatar: '👨‍✈️' },
+    { id: '1', name: `${currentUser?.name || 'You'} (Lead Commuter)`, role: 'Lead Rider', status: 'Confirmed', verified: true, avatar: '🧑‍💼' },
+    { id: '2', name: 'Matched Co-Passenger', role: 'Co-rider', status: 'Confirmed', verified: true, avatar: '👩‍💼' },
+    { id: '3', name: activeDriver?.name || 'Assigned Lead Commuter', role: 'Ride Lead', status: 'Assigned', verified: true, avatar: '👨‍💼' },
   ];
 
   const handleStartRide = () => {

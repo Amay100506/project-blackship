@@ -158,7 +158,7 @@ export const ChatScreen = ({ navigation }: any) => {
         contentContainerStyle={styles.messagesList}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => {
-          const isMe = item.sender_id === currentUser?.id || item.sender_id === 'self' || item.sender_name === 'Rahul Sharma';
+          const isMe = item.sender_id === currentUser?.id || item.sender_id === 'self' || (Boolean(currentUser?.name) && item.sender_name === currentUser?.name);
           return (
             <View style={[styles.messageRow, isMe ? styles.myMessageRow : styles.otherMessageRow]}>
               {!isMe && (
@@ -207,7 +207,7 @@ export const ChatScreen = ({ navigation }: any) => {
             <View style={styles.typingIndicatorRow}>
               <View style={[styles.typingBubble, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
                 <Text style={[styles.typingText, { color: colors.textSecondary }]}>
-                  ✍️ Ananya Deshmukh is typing...
+                  ✍️ Co-commuter is typing...
                 </Text>
               </View>
             </View>
