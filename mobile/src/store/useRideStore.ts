@@ -12,7 +12,13 @@ import {
 } from '../types';
 import { api } from '../services/api';
 import { realtimeService } from '../services/realtimeService';
-import { sendFirestoreChatMessage } from '../services/firebase';
+import {
+  sendFirestoreChatMessage,
+  syncRealtimeTrip,
+  streamDriverTelemetryToFirestore,
+  saveCloudUserProfile,
+  fetchCloudUserProfile,
+} from '../services/firebase';
 import { deviceLocationService, DeviceLocationData } from '../services/deviceLocationService';
 import {
   CityOption,
@@ -61,12 +67,14 @@ interface RideState {
   tripDistanceKm: number;
   tripEtaMinutes: number;
   rideOtp: string;
+  currentTripId: string | null;
 
   // Uber-like Live Device Telemetry
   userLiveLocation: DeviceLocationData | null;
   trackingMode: 'device_gps' | 'simulation';
   setUserLiveLocation: (loc: DeviceLocationData | null) => void;
   setTrackingMode: (mode: 'device_gps' | 'simulation') => void;
+  setCurrentTripId: (id: string | null) => void;
   useDeviceLocationAsPickup: () => Promise<boolean>;
 
   // Actions
@@ -79,6 +87,7 @@ interface RideState {
   completeTrip: () => void;
   resetRideBooking: () => void;
 
+  loginWithPhone: (phone: string, name?: string) => Promise<void>;
   loginDemoUser: (name?: string) => Promise<void>;
   fetchProfile: () => Promise<void>;
   createJourney: (data: any) => Promise<Journey>;
@@ -183,12 +192,14 @@ export const useRideStore = create<RideState>((set, get) => ({
   tripDistanceKm: 14.5,
   tripEtaMinutes: 28,
   rideOtp: '4821',
+  currentTripId: null,
 
   // Uber-like Live Device GPS State
   userLiveLocation: null,
   trackingMode: 'device_gps',
   setUserLiveLocation: (loc) => set({ userLiveLocation: loc }),
   setTrackingMode: (mode) => set({ trackingMode: mode }),
+  setCurrentTripId: (id) => set({ currentTripId: id }),
 
   useDeviceLocationAsPickup: async () => {
     try {
@@ -299,59 +310,134 @@ export const useRideStore = create<RideState>((set, get) => ({
     const generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
     const city = get().selectedCity.name;
     const pickup = get().pickupLocation;
+    const dropoff = get().dropoffLocation;
+    const user = get().currentUser;
+    const tripId = `trip_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`;
+
+    const driverInfo: ActiveDriverInfo = {
+      name: tierId === 'women_only' ? 'Pooja Kulkarni' : 'Suresh Patil',
+      avatar: tierId === 'women_only' ? '👩‍✈️' : '👨‍✈️',
+      rating: 4.96,
+      vehicleModel: tierId === 'shared_auto' ? 'Bajaj Compact Auto (CNG)' : tierId === 'moto' ? 'Hero Splendor Plus' : 'White Maruti WagonR VXi',
+      plateNumber: city === 'Bengaluru' ? 'KA 03 MN 9284' : city === 'Delhi NCR' ? 'DL 1C AA 3042' : city === 'Mumbai' ? 'MH 02 CR 6120' : 'MH 14 GH 7821',
+      companyAffiliation: 'Verified Corporate Commuter',
+      phone: '+91 98220 ' + Math.floor(10000 + Math.random() * 90000),
+      startOtp: generatedOtp,
+      currentLat: pickup.latitude - 0.003,
+      currentLng: pickup.longitude - 0.002,
+    };
 
     set({
+      currentTripId: tripId,
       rideStatus: 'driver_assigned',
       selectedVehicleTier: tierId,
       rideOtp: generatedOtp,
-      activeDriver: {
-        name: tierId === 'women_only' ? 'Pooja Kulkarni' : 'Suresh Patil',
-        avatar: tierId === 'women_only' ? '👩‍✈️' : '👨‍✈️',
-        rating: 4.96,
-        vehicleModel: tierId === 'shared_auto' ? 'Bajaj Compact Auto (CNG)' : tierId === 'moto' ? 'Hero Splendor Plus' : 'White Maruti WagonR VXi',
-        plateNumber: city === 'Bengaluru' ? 'KA 03 MN 9284' : city === 'Delhi NCR' ? 'DL 1C AA 3042' : city === 'Mumbai' ? 'MH 02 CR 6120' : 'MH 14 GH 7821',
-        companyAffiliation: 'Verified Corporate Commuter',
-        phone: '+91 98220 ' + Math.floor(10000 + Math.random() * 90000),
-        startOtp: generatedOtp,
-        currentLat: pickup.latitude - 0.003,
-        currentLng: pickup.longitude - 0.002,
-      },
+      activeDriver: driverInfo,
     });
+
+    // 100% Real-time Cloud Firestore Trip Synchronization
+    syncRealtimeTrip({
+      tripId,
+      riderId: user?.id || 'rider_' + Date.now(),
+      riderName: user?.name || 'Rider',
+      riderPhone: user?.phone || '+91 98200 11001',
+      pickup: {
+        name: pickup.name,
+        address: pickup.address,
+        latitude: pickup.latitude,
+        longitude: pickup.longitude,
+      },
+      dropoff: {
+        name: dropoff?.name || 'Dropoff Point',
+        address: dropoff?.address || '',
+        latitude: dropoff?.latitude || pickup.latitude + 0.05,
+        longitude: dropoff?.longitude || pickup.longitude + 0.05,
+      },
+      status: 'driver_assigned',
+      tierId,
+      fareInr: fare,
+      otp: generatedOtp,
+      distanceKm: get().tripDistanceKm,
+      etaMinutes: get().tripEtaMinutes,
+      driver: {
+        name: driverInfo.name,
+        avatar: driverInfo.avatar,
+        rating: driverInfo.rating,
+        vehicleModel: driverInfo.vehicleModel,
+        plateNumber: driverInfo.plateNumber,
+        phone: driverInfo.phone,
+        currentLat: driverInfo.currentLat,
+        currentLng: driverInfo.currentLng,
+        bearing: 0,
+        speedKmh: 0,
+      },
+    }).catch(() => null);
   },
 
   startTrip: () => {
     set({ rideStatus: 'in_progress' });
+    const tripId = get().currentTripId;
+    if (tripId) {
+      syncRealtimeTrip({
+        tripId,
+        status: 'in_progress',
+      } as any).catch(() => null);
+    }
   },
 
   completeTrip: () => {
     set({ rideStatus: 'completed' });
+    const tripId = get().currentTripId;
+    if (tripId) {
+      syncRealtimeTrip({
+        tripId,
+        status: 'completed',
+      } as any).catch(() => null);
+    }
   },
 
   resetRideBooking: () => {
-    set({ rideStatus: 'idle' });
+    set({ rideStatus: 'idle', currentTripId: null });
+  },
+
+  loginWithPhone: async (phone: string, name = 'White Ship Commuter') => {
+    set({ isLoading: true });
+    const cleanPhone = phone.replace(/[^0-9]/g, '');
+    const userId = `user_${cleanPhone || 'guest'}`;
+
+    // Read profile from Firestore Cloud if exists
+    const existing = await fetchCloudUserProfile(userId);
+    const profileUser: User = {
+      id: userId,
+      phone: `+91 ${cleanPhone}`,
+      name: existing?.name || name,
+      email: `${cleanPhone}@whiteship.commute`,
+      gender: 'other',
+      avg_rating: existing?.avgRating || 4.95,
+      total_rides: existing?.totalRides || 1,
+      is_verified: true,
+      preferred_vehicle: 'cab',
+    };
+
+    // Save to Firestore Cloud in real time
+    await saveCloudUserProfile({
+      id: userId,
+      phone: `+91 ${cleanPhone}`,
+      name: profileUser.name,
+      avgRating: profileUser.avg_rating,
+      totalRides: profileUser.total_rides,
+      isVerified: true,
+      preferredVehicle: 'cab',
+    });
+
+    set({
+      currentUser: profileUser,
+      isLoading: false,
+    });
   },
 
   loginDemoUser: async (name = 'Rahul Sharma') => {
-    set({ isLoading: true });
-    try {
-      const profile = await api.getProfile();
-      set({ currentUser: profile, isLoading: false });
-    } catch {
-      set({
-        currentUser: {
-          id: 'in_user_1',
-          phone: '+919820011001',
-          name,
-          email: 'rahul.sharma@tcs.com',
-          gender: 'male',
-          avg_rating: 4.95,
-          total_rides: 48,
-          is_verified: true,
-          preferred_vehicle: 'cab',
-        },
-        isLoading: false,
-      });
-    }
+    await get().loginWithPhone('9820011001', name);
   },
 
   fetchProfile: async () => {

@@ -21,6 +21,7 @@ import { useRideStore } from '../store/useRideStore';
 import { generateRoutePoints, calculateDistanceKm, calculateEtaMinutes } from '../services/indiaLocationService';
 import { realtimeService } from '../services/realtimeService';
 import { deviceLocationService, DeviceLocationData } from '../services/deviceLocationService';
+import { streamDriverTelemetryToFirestore } from '../services/firebase';
 
 export const ActiveJourneyScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
@@ -37,6 +38,7 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
     completeTrip,
     userLiveLocation,
     setUserLiveLocation,
+    currentTripId,
   } = useRideStore();
 
   const [trackingSource, setTrackingSource] = useState<'device_gps' | 'simulation'>('device_gps');
@@ -86,13 +88,22 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
               speed: loc.speedKmh,
             });
 
-            // Broadcast telemetry for other passengers
+            // Broadcast telemetry for other passengers & Cloud Firestore
             realtimeService.broadcastLocation({
               latitude: loc.latitude,
               longitude: loc.longitude,
               speedKmh: loc.speedKmh,
               bearing: loc.heading ?? 0,
             });
+
+            if (currentTripId) {
+              streamDriverTelemetryToFirestore(currentTripId, {
+                latitude: loc.latitude,
+                longitude: loc.longitude,
+                bearing: loc.heading ?? 0,
+                speedKmh: loc.speedKmh,
+              }).catch(() => null);
+            }
 
             // Live recalculate distance to destination
             if (dropoffLocation) {

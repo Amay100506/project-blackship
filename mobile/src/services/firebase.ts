@@ -1,6 +1,11 @@
 /**
  * Firebase Client Configuration and Firestore Real-time Service for White Ship.
  * Connected to Firebase project: black-ship-97637
+ * Provides 100% Real-Time Cloud Synchronization for:
+ * 1. Live Chat Messaging
+ * 2. Active Trip Telemetry & Live Driver/Rider GPS Tracking
+ * 3. Real-time Ride Requests & Match Discovery
+ * 4. User Profiles & Cloud Session Persistence
  */
 
 import { initializeApp, getApps, getApp } from 'firebase/app';
@@ -8,7 +13,12 @@ import {
   initializeFirestore,
   getFirestore,
   collection,
+  doc,
+  setDoc,
+  getDoc,
+  updateDoc,
   query,
+  where,
   orderBy,
   limit,
   onSnapshot,
@@ -43,6 +53,9 @@ try {
 
 export { app, db };
 
+// ==========================================
+// 1. LIVE CHAT ENGINE
+// ==========================================
 export interface FirebaseChatMessage {
   id?: string;
   groupId: string;
@@ -53,10 +66,6 @@ export interface FirebaseChatMessage {
   avatar?: string;
 }
 
-/**
- * Real-time listener for ride group messages.
- * Automatically receives live updates whenever any co-rider sends a message.
- */
 export function subscribeToRideGroupChat(
   groupId: string,
   onMessagesReceived: (messages: FirebaseChatMessage[]) => void,
@@ -70,10 +79,10 @@ export function subscribeToRideGroupChat(
       q,
       (snapshot) => {
         const messages: FirebaseChatMessage[] = [];
-        snapshot.forEach((doc) => {
-          const data = doc.data();
+        snapshot.forEach((d) => {
+          const data = d.data();
           messages.push({
-            id: doc.id,
+            id: d.id,
             groupId,
             senderId: data.senderId || data.sender_id || '',
             senderName: data.senderName || data.sender_name || 'Commuter',
@@ -90,15 +99,12 @@ export function subscribeToRideGroupChat(
       }
     );
   } catch (err: any) {
-    console.warn('[Firebase Firestore] Failed to initialize listener:', err);
+    console.warn('[Firebase Firestore] Failed to initialize chat listener:', err);
     if (onError) onError(err);
     return () => {};
   }
 }
 
-/**
- * Send an instant chat message to the ride group in Firestore.
- */
 export async function sendFirestoreChatMessage(
   groupId: string,
   message: {
@@ -121,5 +127,233 @@ export async function sendFirestoreChatMessage(
   } catch (error) {
     console.warn('[Firebase Firestore] Error sending chat message:', error);
     return null;
+  }
+}
+
+// ==========================================
+// 2. REAL-TIME ACTIVE TRIP & TELEMETRY STREAM
+// ==========================================
+export interface RealtimeTripDocument {
+  tripId: string;
+  riderId: string;
+  riderName: string;
+  riderPhone: string;
+  pickup: {
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+  };
+  dropoff: {
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+  };
+  status: 'searching' | 'driver_assigned' | 'in_progress' | 'completed' | 'cancelled';
+  tierId: string;
+  fareInr: number;
+  otp: string;
+  distanceKm: number;
+  etaMinutes: number;
+  driver?: {
+    name: string;
+    avatar: string;
+    rating: number;
+    vehicleModel: string;
+    plateNumber: string;
+    phone: string;
+    currentLat: number;
+    currentLng: number;
+    bearing: number;
+    speedKmh: number;
+  };
+  updatedAt?: any;
+}
+
+/**
+ * Creates or updates a live trip document in Firestore.
+ */
+export async function syncRealtimeTrip(trip: RealtimeTripDocument): Promise<boolean> {
+  try {
+    const tripRef = doc(db, 'active_trips', trip.tripId);
+    await setDoc(
+      tripRef,
+      {
+        ...trip,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    console.warn('[Firebase Firestore] Error syncing realtime trip:', err);
+    return false;
+  }
+}
+
+/**
+ * Subscribes to real-time changes on an active trip.
+ */
+export function subscribeToRealtimeTrip(
+  tripId: string,
+  onTripUpdated: (trip: RealtimeTripDocument) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
+  try {
+    const tripRef = doc(db, 'active_trips', tripId);
+    return onSnapshot(
+      tripRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data() as RealtimeTripDocument;
+          onTripUpdated(data);
+        }
+      },
+      (error) => {
+        console.warn(`[Firebase Firestore] Error listening to trip ${tripId}:`, error);
+        if (onError) onError(error);
+      }
+    );
+  } catch (err: any) {
+    console.warn(`[Firebase Firestore] Failed to subscribe to trip ${tripId}:`, err);
+    if (onError) onError(err);
+    return () => {};
+  }
+}
+
+/**
+ * Streams live GPS hardware telemetry (lat, lng, speed, bearing) to Firestore trip doc.
+ */
+export async function streamDriverTelemetryToFirestore(
+  tripId: string,
+  telemetry: {
+    latitude: number;
+    longitude: number;
+    bearing: number;
+    speedKmh: number;
+  }
+): Promise<void> {
+  try {
+    const tripRef = doc(db, 'active_trips', tripId);
+    await updateDoc(tripRef, {
+      'driver.currentLat': telemetry.latitude,
+      'driver.currentLng': telemetry.longitude,
+      'driver.bearing': telemetry.bearing,
+      'driver.speedKmh': telemetry.speedKmh,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    // Non-blocking telemetry warning
+    console.warn('[Firebase Firestore] Telemetry update failed:', err);
+  }
+}
+
+// ==========================================
+// 3. REAL-TIME USER PROFILES & CLOUD PERSISTENCE
+// ==========================================
+export interface CloudUserProfile {
+  id: string;
+  phone: string;
+  name: string;
+  email?: string;
+  preferredVehicle?: string;
+  avgRating: number;
+  totalRides: number;
+  isVerified: boolean;
+  createdAt?: any;
+  lastActiveAt?: any;
+}
+
+/**
+ * Saves or updates a user profile directly in Firestore Cloud.
+ */
+export async function saveCloudUserProfile(profile: CloudUserProfile): Promise<boolean> {
+  try {
+    const userRef = doc(db, 'users', profile.id);
+    await setDoc(
+      userRef,
+      {
+        ...profile,
+        lastActiveAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    console.warn('[Firebase Firestore] Error saving cloud user profile:', err);
+    return false;
+  }
+}
+
+/**
+ * Fetches an existing user profile from Firestore Cloud.
+ */
+export async function fetchCloudUserProfile(userId: string): Promise<CloudUserProfile | null> {
+  try {
+    const userRef = doc(db, 'users', userId);
+    const snap = await getDoc(userRef);
+    if (snap.exists()) {
+      return snap.data() as CloudUserProfile;
+    }
+    return null;
+  } catch (err) {
+    console.warn('[Firebase Firestore] Error reading user profile:', err);
+    return null;
+  }
+}
+
+// ==========================================
+// 4. REAL-TIME POOLING & RIDE REQUEST MATCHING
+// ==========================================
+export interface CloudRideRequest {
+  id: string;
+  riderId: string;
+  riderName: string;
+  pickupName: string;
+  dropoffName: string;
+  city: string;
+  seats: number;
+  fareInr: number;
+  status: 'open' | 'matched' | 'cancelled';
+  createdAt?: any;
+}
+
+export async function publishRideRequestToCloud(req: CloudRideRequest): Promise<boolean> {
+  try {
+    const reqRef = doc(db, 'ride_requests', req.id);
+    await setDoc(reqRef, {
+      ...req,
+      createdAt: serverTimestamp(),
+    });
+    return true;
+  } catch (err) {
+    console.warn('[Firebase Firestore] Error publishing ride request:', err);
+    return false;
+  }
+}
+
+export function subscribeToLiveRideRequests(
+  city: string,
+  onRequestsUpdated: (requests: CloudRideRequest[]) => void
+): Unsubscribe {
+  try {
+    const colRef = collection(db, 'ride_requests');
+    const q = query(
+      colRef,
+      where('city', '==', city),
+      where('status', '==', 'open'),
+      limit(20)
+    );
+    return onSnapshot(q, (snapshot) => {
+      const list: CloudRideRequest[] = [];
+      snapshot.forEach((d) => {
+        list.push({ id: d.id, ...(d.data() as any) });
+      });
+      onRequestsUpdated(list);
+    });
+  } catch (err) {
+    console.warn('[Firebase Firestore] Failed to subscribe to ride requests:', err);
+    return () => {};
   }
 }

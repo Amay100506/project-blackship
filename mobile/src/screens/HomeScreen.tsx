@@ -21,6 +21,7 @@ import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 import { useRideStore } from '../store/useRideStore';
+import { publishRideRequestToCloud } from '../services/firebase';
 import {
   SUPPORTED_INDIAN_CITIES,
   CityOption,
@@ -208,6 +209,20 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       return;
     }
     setIsSearchingRides(true);
+
+    // Broadcast live ride request to Firebase Firestore Cloud
+    publishRideRequestToCloud({
+      id: `req_${Date.now()}`,
+      riderId: currentUser?.id || 'rider_' + Date.now(),
+      riderName: currentUser?.name || 'White Ship Rider',
+      pickupName: pickupLocation.name,
+      dropoffName: dropoffLocation.name,
+      city: selectedCity.name,
+      seats: 1,
+      fareInr: activeVehicleData.fare,
+      status: 'open',
+    }).catch(() => null);
+
     setTimeout(() => {
       setIsSearchingRides(false);
       navigation.navigate('SearchResults', {

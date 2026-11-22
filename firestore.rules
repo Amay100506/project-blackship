@@ -2,11 +2,137 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
+    // ===============================================================
+    // Assumed Data Models
+    // ===============================================================
+    //
+    // 1. Collection: ride_groups/{groupId}/messages/{messageId}
+    //    Document ID: messageId
+    //    Fields:
+    //      - senderId: string (required, 1-128 chars) - Sender user identifier
+    //      - senderName: string (required, 1-100 chars) - Display name of sender
+    //      - text: string (required, 1-2000 chars) - Chat message content
+    //      - timestamp: timestamp (required) - Message creation timestamp
+    //      - avatar: string (optional, max 500 chars) - Sender avatar URL
+    //
+    // 2. Collection: active_trips/{tripId}
+    //    Document ID: tripId (must match field tripId)
+    //    Fields:
+    //      - tripId: string (required, immutable, 1-128 chars)
+    //      - riderId: string (required, immutable, 1-128 chars)
+    //      - riderName: string (optional, 1-100 chars)
+    //      - riderPhone: string (optional, 7-25 chars)
+    //      - pickup: map (required, lat: -90..90, lng: -180..180, name?, address?)
+    //      - dropoff: map (required, lat: -90..90, lng: -180..180, name?, address?)
+    //      - status: string (required, in ['searching', 'driver_assigned', 'in_progress', 'completed', 'cancelled'])
+    //      - tierId: string (optional, 1-50 chars)
+    //      - fareInr: number (optional, >= 0 and <= 500000)
+    //      - otp: string (optional, 1-10 chars)
+    //      - distanceKm: number (optional, >= 0 and <= 5000)
+    //      - etaMinutes: number (optional, >= 0 and <= 1440)
+    //      - driver: map (optional, name?, avatar?, rating?, vehicleModel?, plateNumber?, phone?, currentLat?, currentLng?, bearing?, speedKmh?)
+    //      - latitude / longitude / bearing / speed / speedKmh: number (optional top-level telemetry)
+    //      - createdAt: timestamp (optional, immutable)
+    //      - updatedAt: timestamp (optional)
+    //
+    // 3. Collection: active_trips/{tripId}/telemetry/{telemetryId}
+    //    Document ID: telemetryId
+    //    Fields:
+    //      - latitude / lat: number (required, -90..90)
+    //      - longitude / lng: number (required, -180..180)
+    //      - speed / speedKmh: number (required, 0..300 km/h)
+    //      - bearing: number (required, 0..360 degrees)
+    //      - timestamp: timestamp (required)
+    //      - tripId: string (optional, matches tripId)
+    //      - accuracy: number (optional, 0..1000 meters)
+    //      - driverId: string (optional, 1-128 chars)
+    //
+    // 4. Collection: ride_requests/{requestId}
+    //    Document ID: requestId (must match id / requestId if present)
+    //    Fields:
+    //      - id / requestId: string (optional, immutable, 1-128 chars)
+    //      - riderId: string (required, immutable, 1-128 chars)
+    //      - riderName: string (optional, 1-100 chars)
+    //      - city: string (required, 1-100 chars)
+    //      - seats: number (required, 1..8)
+    //      - status: string (required, in ['open', 'matched', 'cancelled', 'completed'])
+    //      - pickup / pickupName: string or map (required pickup representation)
+    //      - dropoff / dropoffName: string or map (required dropoff representation)
+    //      - fare / fareInr: number (optional, >= 0 and <= 500000)
+    //      - timestamp / createdAt: timestamp (optional, immutable)
+    //      - updatedAt: timestamp (optional)
+    //
+    // 5. Collection: users/{userId}
+    //    Document ID: userId (must match id / userId if present)
+    //    Fields:
+    //      - id / userId: string (optional, immutable, 1-128 chars)
+    //      - name: string (required, 1-100 chars)
+    //      - phone: string (required, 7-25 chars)
+    //      - email: string (optional, valid email format, max 100 chars)
+    //      - rating / avgRating: number (required, 0..5)
+    //      - totalRides: number (required, >= 0 and <= 1000000)
+    //      - preferredVehicle: string (optional, 1-50 chars)
+    //      - isVerified: bool (required)
+    //      - createdAt: timestamp (optional, immutable)
+    //      - updatedAt / lastActiveAt: timestamp (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
     function isAuthenticated() {
       return request.auth != null;
     }
 
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Geographic coordinate checks
+    function isValidLatitude(lat) {
+      return lat is number && lat >= -90.0 && lat <= 90.0;
+    }
+
+    function isValidLongitude(lng) {
+      return lng is number && lng >= -180.0 && lng <= 180.0;
+    }
+
+    // Validates structured pickup/dropoff location map
+    function isValidLocationPoint(loc) {
+      return loc is map
+        && ('latitude' in loc) && isValidLatitude(loc.latitude)
+        && ('longitude' in loc) && isValidLongitude(loc.longitude)
+        && (!('name' in loc) || (loc.name is string && loc.name.size() <= 200))
+        && (!('address' in loc) || (loc.address is string && loc.address.size() <= 500));
+    }
+
+    // Validates driver details map embedded in an active trip
+    function isValidDriverInfo(driver) {
+      return driver is map
+        && driver.keys().hasOnly([
+          'name', 'avatar', 'rating', 'vehicleModel',
+          'plateNumber', 'phone', 'currentLat', 'currentLng',
+          'bearing', 'speedKmh'
+        ])
+        && (!('name' in driver) || (driver.name is string && driver.name.size() <= 100))
+        && (!('avatar' in driver) || (driver.avatar is string && driver.avatar.size() <= 500))
+        && (!('rating' in driver) || (driver.rating is number && driver.rating >= 0 && driver.rating <= 5))
+        && (!('vehicleModel' in driver) || (driver.vehicleModel is string && driver.vehicleModel.size() <= 100))
+        && (!('plateNumber' in driver) || (driver.plateNumber is string && driver.plateNumber.size() <= 30))
+        && (!('phone' in driver) || (driver.phone is string && driver.phone.size() <= 25))
+        && (!('currentLat' in driver) || isValidLatitude(driver.currentLat))
+        && (!('currentLng' in driver) || isValidLongitude(driver.currentLng))
+        && (!('bearing' in driver) || (driver.bearing is number && driver.bearing >= 0 && driver.bearing <= 360))
+        && (!('speedKmh' in driver) || (driver.speedKmh is number && driver.speedKmh >= 0 && driver.speedKmh <= 300));
+    }
+
+    // ===============================================================
+    // Domain Validator Functions
+    // ===============================================================
+
+    // 1. Chat Message Validator
     function isValidMessageData(data) {
       return data.keys().hasAll(['senderId', 'senderName', 'text', 'timestamp'])
         && data.keys().hasOnly(['senderId', 'senderName', 'text', 'timestamp', 'avatar'])
@@ -17,20 +143,206 @@ service cloud.firestore {
         && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 500));
     }
 
-    // Ride group real-time chat collection
+    // 2. Active Trip Validator
+    function isValidActiveTrip(data, tripId) {
+      return data.keys().hasAll(['tripId', 'riderId', 'status', 'pickup', 'dropoff'])
+        && data.keys().hasOnly([
+          'tripId', 'riderId', 'riderName', 'riderPhone',
+          'pickup', 'dropoff', 'status', 'tierId',
+          'fareInr', 'otp', 'distanceKm', 'etaMinutes',
+          'driver', 'latitude', 'longitude', 'bearing', 'speed', 'speedKmh',
+          'createdAt', 'updatedAt'
+        ])
+        && data.tripId is string && data.tripId == tripId && data.tripId.size() <= 128
+        && data.riderId is string && data.riderId.size() > 0 && data.riderId.size() <= 128
+        && (!('riderName' in data) || (data.riderName is string && data.riderName.size() <= 100))
+        && (!('riderPhone' in data) || (data.riderPhone is string && data.riderPhone.size() <= 25))
+        && isValidLocationPoint(data.pickup)
+        && isValidLocationPoint(data.dropoff)
+        && data.status in ['searching', 'driver_assigned', 'in_progress', 'completed', 'cancelled']
+        && (!('tierId' in data) || (data.tierId is string && data.tierId.size() <= 50))
+        && (!('fareInr' in data) || (data.fareInr is number && data.fareInr >= 0 && data.fareInr <= 500000))
+        && (!('otp' in data) || (data.otp is string && data.otp.size() <= 10))
+        && (!('distanceKm' in data) || (data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 5000))
+        && (!('etaMinutes' in data) || (data.etaMinutes is number && data.etaMinutes >= 0 && data.etaMinutes <= 1440))
+        && (!('driver' in data) || isValidDriverInfo(data.driver))
+        && (!('latitude' in data) || isValidLatitude(data.latitude))
+        && (!('longitude' in data) || isValidLongitude(data.longitude))
+        && (!('bearing' in data) || (data.bearing is number && data.bearing >= 0 && data.bearing <= 360))
+        && (!('speed' in data) || (data.speed is number && data.speed >= 0 && data.speed <= 300))
+        && (!('speedKmh' in data) || (data.speedKmh is number && data.speedKmh >= 0 && data.speedKmh <= 300))
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // 3. Telemetry Breadcrumb Validator
+    function isValidTelemetry(data, tripId) {
+      return data.keys().hasOnly([
+          'latitude', 'longitude', 'lat', 'lng',
+          'speed', 'speedKmh', 'bearing', 'timestamp',
+          'tripId', 'accuracy', 'driverId'
+        ])
+        && (
+          ('latitude' in data && isValidLatitude(data.latitude)) ||
+          ('lat' in data && isValidLatitude(data.lat))
+        )
+        && (
+          ('longitude' in data && isValidLongitude(data.longitude)) ||
+          ('lng' in data && isValidLongitude(data.lng))
+        )
+        && (
+          ('speed' in data && data.speed is number && data.speed >= 0 && data.speed <= 300) ||
+          ('speedKmh' in data && data.speedKmh is number && data.speedKmh >= 0 && data.speedKmh <= 300)
+        )
+        && ('bearing' in data && data.bearing is number && data.bearing >= 0 && data.bearing <= 360)
+        && ('timestamp' in data && data.timestamp is timestamp)
+        && (!('tripId' in data) || (data.tripId is string && data.tripId == tripId))
+        && (!('accuracy' in data) || (data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 1000))
+        && (!('driverId' in data) || (data.driverId is string && data.driverId.size() <= 128));
+    }
+
+    // 4. Ride Request Validator
+    function isValidRideRequest(data, requestId) {
+      return data.keys().hasAll(['riderId', 'city', 'seats', 'status'])
+        && data.keys().hasOnly([
+          'id', 'requestId', 'riderId', 'riderName',
+          'pickup', 'dropoff', 'pickupName', 'dropoffName',
+          'city', 'seats', 'fareInr', 'fare', 'status',
+          'timestamp', 'createdAt', 'updatedAt'
+        ])
+        && (!('id' in data) || (data.id is string && data.id == requestId))
+        && (!('requestId' in data) || (data.requestId is string && data.requestId == requestId))
+        && data.riderId is string && data.riderId.size() > 0 && data.riderId.size() <= 128
+        && (!('riderName' in data) || (data.riderName is string && data.riderName.size() <= 100))
+        && data.city is string && data.city.size() > 0 && data.city.size() <= 100
+        && (data.seats is number && data.seats >= 1 && data.seats <= 8)
+        && data.status in ['open', 'matched', 'cancelled', 'completed']
+        && (
+          ('pickupName' in data && data.pickupName is string && data.pickupName.size() <= 200) ||
+          ('pickup' in data && (data.pickup is string || data.pickup is map))
+        )
+        && (
+          ('dropoffName' in data && data.dropoffName is string && data.dropoffName.size() <= 200) ||
+          ('dropoff' in data && (data.dropoff is string || data.dropoff is map))
+        )
+        && (!('fareInr' in data) || (data.fareInr is number && data.fareInr >= 0 && data.fareInr <= 500000))
+        && (!('fare' in data) || (data.fare is number && data.fare >= 0 && data.fare <= 500000))
+        && (!('timestamp' in data) || data.timestamp is timestamp)
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // 5. User Profile Validator
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['name', 'phone', 'totalRides', 'isVerified'])
+        && data.keys().hasOnly([
+          'id', 'userId', 'name', 'phone', 'email',
+          'rating', 'avgRating', 'totalRides',
+          'preferredVehicle', 'isVerified',
+          'createdAt', 'updatedAt', 'lastActiveAt'
+        ])
+        && (!('id' in data) || (data.id is string && data.id == userId))
+        && (!('userId' in data) || (data.userId is string && data.userId == userId))
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25
+        && (!('email' in data) || (data.email is string && data.email.size() <= 100 && data.email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")))
+        && (
+          ('rating' in data && data.rating is number && data.rating >= 0 && data.rating <= 5) ||
+          ('avgRating' in data && data.avgRating is number && data.avgRating >= 0 && data.avgRating <= 5)
+        )
+        && (data.totalRides is number && data.totalRides >= 0 && data.totalRides <= 1000000)
+        && (!('preferredVehicle' in data) || (data.preferredVehicle is string && data.preferredVehicle.size() <= 50))
+        && data.isVerified is bool
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
+        && (!('lastActiveAt' in data) || data.lastActiveAt is timestamp);
+    }
+
+    // ===============================================================
+    // Collection Security Rules
+    // ===============================================================
+
+    // 1. Ride Group Chat Messages
     match /ride_groups/{groupId}/messages/{messageId} {
-      // Allow reading messages in the ride corridor
+      // Allow reading chat corridor messages
       allow read: if true;
 
-      // Allow appending new messages with strict schema validation
+      // Allow appending new messages with schema validation
       allow create: if isValidMessageData(request.resource.data);
 
-      // Chat logs are immutable for commuter audit trail and safety
+      // Chat logs are immutable append-only records
       allow update: if false;
       allow delete: if false;
     }
 
-    // Default deny for all other collections
+    // 2. Active Trips Live State
+    match /active_trips/{tripId} {
+      // Live trip tracking stream readable by commuters and drivers
+      allow read: if true;
+
+      // Create new trip with valid initial state and matching trip ID
+      allow create: if isValidActiveTrip(request.resource.data, tripId);
+
+      // Update trip state and live telemetry with immutable trip ID & rider ID
+      allow update: if isValidActiveTrip(request.resource.data, tripId)
+        && request.resource.data.tripId == resource.data.tripId
+        && request.resource.data.riderId == resource.data.riderId
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+
+      // Prevent hard deletion to protect active commute audit trail
+      allow delete: if false;
+
+      // 3. Continuous Telemetry GPS Breadcrumb Stream
+      match /telemetry/{telemetryId} {
+        // Commuters and dispatchers can view real-time GPS breadcrumbs
+        allow read: if true;
+
+        // Drivers stream immutable GPS points
+        allow create: if isValidTelemetry(request.resource.data, tripId);
+
+        // Telemetry points are immutable time-series data
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // 4. Ride Requests for Pooling & Matching
+    match /ride_requests/{requestId} {
+      // Open ride requests readable for pool discovery and match indexing
+      allow read: if true;
+
+      // Create ride request with schema validation
+      allow create: if isValidRideRequest(request.resource.data, requestId);
+
+      // Update ride request (status transitions to matched/cancelled)
+      allow update: if isValidRideRequest(request.resource.data, requestId)
+        && (!('riderId' in resource.data) || request.resource.data.riderId == resource.data.riderId)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+
+      // Prevent deletion; ride requests transition to cancelled status
+      allow delete: if false;
+    }
+
+    // 5. User Profiles
+    match /users/{userId} {
+      // User profiles readable for ride matching and driver verification
+      allow read: if true;
+
+      // Create profile with schema validation
+      allow create: if isValidUserProfile(request.resource.data, userId);
+
+      // Update profile with immutable ID & creation timestamp
+      allow update: if isValidUserProfile(request.resource.data, userId)
+        && (!('id' in resource.data) || request.resource.data.id == resource.data.id)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+
+      // Prevent accidental account deletion from client
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Default Deny Rule for All Other Documents
+    // ===============================================================
     match /{document=**} {
       allow read, write: if false;
     }

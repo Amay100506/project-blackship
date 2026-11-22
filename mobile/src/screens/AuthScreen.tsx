@@ -17,29 +17,33 @@ import { useRideStore } from '../store/useRideStore';
 export const AuthScreen = ({ navigation }: any) => {
   const { colors } = useTheme();
   const [phone, setPhone] = useState('9820011001');
+  const [userName, setUserName] = useState('Rahul Sharma');
   const [otp, setOtp] = useState('4821');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
-  const loginDemoUser = useRideStore((s) => s.loginDemoUser);
+  const loginWithPhone = useRideStore((s) => s.loginWithPhone);
 
   const handleSendOtp = async () => {
     setLoading(true);
+    // Generate 4-digit code for testing
+    const code = Math.floor(1000 + Math.random() * 9000).toString();
+    setOtp(code);
     setTimeout(() => {
       setLoading(false);
       setStep('otp');
-    }, 500);
+    }, 400);
   };
 
   const handleVerifyOtp = async () => {
     setLoading(true);
-    await loginDemoUser('Rahul Sharma');
+    await loginWithPhone(phone, userName || 'White Ship Commuter');
     setLoading(false);
     navigation.replace('MainTabs');
   };
 
   const handleSocialLogin = async (provider: string) => {
     setLoading(true);
-    await loginDemoUser(provider === 'Google' ? 'Rahul Sharma' : 'Rahul Sharma');
+    await loginWithPhone(phone, `${provider} User`);
     setLoading(false);
     navigation.replace('MainTabs');
   };
@@ -64,6 +68,18 @@ export const AuthScreen = ({ navigation }: any) => {
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
         {step === 'phone' ? (
           <>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Your Full Name</Text>
+            <View style={[styles.inputBox, { borderColor: colors.cardBorder, backgroundColor: colors.surfaceLight, marginBottom: 14 }]}>
+              <Text style={styles.flagEmoji}>👤</Text>
+              <TextInput
+                style={[styles.textInput, { color: colors.textPrimary, paddingLeft: 8 }]}
+                placeholder="Enter your name"
+                placeholderTextColor={colors.textMuted}
+                value={userName}
+                onChangeText={setUserName}
+              />
+            </View>
+
             <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Enter mobile number</Text>
             <View style={[styles.inputBox, { borderColor: colors.cardBorder, backgroundColor: colors.surfaceLight }]}>
               <Text style={styles.flagEmoji}>🇮🇳</Text>
