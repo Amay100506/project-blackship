@@ -58,7 +58,7 @@ class GraphHopperEngine:
         if settings.GRAPHHOPPER_API_KEY:
             params["key"] = settings.GRAPHHOPPER_API_KEY
 
-        headers = {"User-Agent": "MyWhiteShip-GraphHopper-Client/1.0"}
+        headers = {"User-Agent": "WhiteShip-GraphHopper-Client/1.0"}
 
         try:
             async with httpx.AsyncClient(timeout=4.5) as client:

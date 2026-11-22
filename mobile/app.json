@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "My White Ship",
-    "slug": "my-white-ship",
+    "name": "White Ship",
+    "slug": "white-ship",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "scheme": "mywhiteship",
+    "scheme": "whiteship",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
@@ -16,9 +16,9 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.blackship.mobility",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "My White Ship requires your location to discover matching commuters along your corridor and enable real-time ride tracking.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "My White Ship requires background location to verify route progress and power live safety sharing with your emergency contacts.",
-        "NSCameraUsageDescription": "My White Ship uses your camera to scan student and corporate IDs for secure community verification."
+        "NSLocationWhenInUseUsageDescription": "White Ship requires your location to discover matching commuters along your corridor and enable real-time ride tracking.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "White Ship requires background location to verify route progress and power live safety sharing with your emergency contacts.",
+        "NSCameraUsageDescription": "White Ship uses your camera to scan student and corporate IDs for secure community verification."
       }
     },
     "android": {

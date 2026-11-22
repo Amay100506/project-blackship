@@ -99,7 +99,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
           * { margin: 0; padding: 0; box-sizing: border-box; }
           html, body, #map { width: 100%; height: 100%; background: #F5F1FF; }
           
-          /* Custom Marker Pins - My White Ship Purple & Clean System */
+          /* Custom Marker Pins - White Ship Purple & Clean System */
           .pickup-pin {
             display: flex;
             align-items: center;

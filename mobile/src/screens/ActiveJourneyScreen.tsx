@@ -99,8 +99,8 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
   const handleShareTrip = async () => {
     try {
       await Share.share({
-        message: `🚗 Follow my live shared ride on My White Ship in ${selectedCity.name}: https://mywhiteship.com/track/live-trip-token • Vehicle: ${activeDriver?.vehicleModel} (${activeDriver?.plateNumber}) • Live Speed: ${liveSpeed} km/h`,
-        title: `Track My Live Ride - My White Ship`,
+        message: `🚗 Follow my live shared ride on White Ship in ${selectedCity.name}: https://whiteship.app/track/live-trip-token • Vehicle: ${activeDriver?.vehicleModel} (${activeDriver?.plateNumber}) • Live Speed: ${liveSpeed} km/h`,
+        title: `Track My Live Ride - White Ship`,
       });
     } catch {
       Alert.alert('Share Link Ready', 'Live web tracking link generated and copied.');

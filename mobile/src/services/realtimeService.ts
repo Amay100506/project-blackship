@@ -1,5 +1,5 @@
 /**
- * Real-time WebSocket and Event Streaming Service for My White Ship.
+ * Real-time WebSocket and Event Streaming Service for White Ship.
  * Provides live location tracking, driver telemetry, bidirectional instant chat,
  * ride status synchronization, and fallback simulation for standalone mobile execution.
  */

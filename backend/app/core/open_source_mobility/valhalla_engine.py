@@ -61,7 +61,7 @@ class ValhallaEngine:
                 "narrative": True,
             },
         }
-        headers = {"User-Agent": "MyWhiteShip-Valhalla-Client/1.0"}
+        headers = {"User-Agent": "WhiteShip-Valhalla-Client/1.0"}
 
         try:
             async with httpx.AsyncClient(timeout=4.5) as client:
@@ -107,7 +107,7 @@ class ValhallaEngine:
             "contours": contours,
             "polygons": True,
         }
-        headers = {"User-Agent": "MyWhiteShip-Valhalla-Client/1.0"}
+        headers = {"User-Agent": "WhiteShip-Valhalla-Client/1.0"}
 
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:

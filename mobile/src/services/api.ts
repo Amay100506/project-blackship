@@ -468,7 +468,7 @@ class ApiService {
         ],
         retrieval_timestamp: now,
         legal_disclaimer:
-          'All provider fares displayed are indicative estimates computed using local transport authority rate cards. My White Ship does not scrape third-party applications.',
+          'All provider fares displayed are indicative estimates computed using local transport authority rate cards. White Ship does not scrape third-party applications.',
       };
     }
   }
@@ -516,7 +516,7 @@ class ApiService {
           transit_ticket_fare: 25,
         },
         legs: [
-          { mode: 'shared_ride', mode_icon: '🚗', description: 'My White Ship Shared Pool to nearest Metro Station (2.5 km)', cost_inr: 35 },
+          { mode: 'shared_ride', mode_icon: '🚗', description: 'White Ship Shared Pool to nearest Metro Station (2.5 km)', cost_inr: 35 },
           { mode: 'rapid_transit', mode_icon: '🚇', description: `${city} Metro Rapid Transit (4.8 km)`, cost_inr: 25 },
           { mode: 'walk', mode_icon: '🚶', description: 'Walk to Campus / Office Gate (0.5 km)', cost_inr: 0 },
         ],

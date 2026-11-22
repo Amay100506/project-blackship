@@ -205,7 +205,7 @@ export const MatchingDetailsScreen = ({ navigation, route }: any) => {
           <Text style={styles.safetyShieldIcon}>🛡️</Text>
           <View style={{ flex: 1 }}>
             <Text style={[styles.safetyTitle, { color: colors.primary }]}>
-              My White Ship Safety Shield
+              White Ship Safety Shield
             </Text>
             <Text style={[styles.safetyDesc, { color: colors.textSecondary }]}>
               Verified corporate identities, privacy-masked phone numbers, and direct 112 emergency escalation.

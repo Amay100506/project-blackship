@@ -120,7 +120,7 @@ class FareIntelligenceManager:
         solo_quotes = [q.fare_min for q in all_quotes if q.vehicle_category in ("cab", "auto")]
         solo_benchmark = round(sum(solo_quotes) / len(solo_quotes), 1) if solo_quotes else round(road_distance_km * 22.0 + 40.0, 1)
 
-        # My White Ship Shared pooled fare (cost shared between 2 to 3 commuters)
+        # White Ship Shared pooled fare (cost shared between 2 to 3 commuters)
         white_ship_shared_fare = round(solo_benchmark * 0.42, 1) # ~58% savings in pooled car/auto
         savings_inr = max(15.0, round(solo_benchmark - white_ship_shared_fare, 1))
         savings_pct = round((savings_inr / solo_benchmark) * 100.0, 1) if solo_benchmark > 0 else 58.0
@@ -145,7 +145,7 @@ class FareIntelligenceManager:
             retrieval_timestamp=datetime.now(timezone.utc),
             legal_disclaimer=(
                 "All provider fares displayed are either from verified partner APIs where authorized or indicative estimates "
-                "computed using local transport authority rate cards. My White Ship does not scrape third-party applications. "
+                "computed using local transport authority rate cards. White Ship does not scrape third-party applications. "
                 "Final fares are determined by individual mobility operators at time of booking."
             ),
         )

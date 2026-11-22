@@ -27,13 +27,13 @@ async def get_fare_intelligence_quotes(
     request: Request,
     force_refresh: bool = Query(False, description="Bypass cache and force fresh quote retrieval"),
 ):
-    """Retrieve verified and indicative fare quotes across Uber, Ola, Rapido, and My White Ship.
+    """Retrieve verified and indicative fare quotes across Uber, Ola, Rapido, and White Ship.
     
     Adheres to strict compliance:
     - Never scrapes apps.
     - Verified partner API data where credentials exist.
     - Honest indicative estimates based on official city transport rate cards when APIs are pending.
-    - Calculates potential savings when choosing My White Ship shared commutes.
+    - Calculates potential savings when choosing White Ship shared commutes.
     """
     client_ip = request.client.host if request.client else "default_client"
 

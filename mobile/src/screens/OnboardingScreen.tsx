@@ -52,7 +52,7 @@ export const OnboardingScreen = ({ navigation }: any) => {
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <Image source={require('../../assets/icon.png')} style={styles.brandLogoImg} />
-          <Text style={[styles.brandName, { color: colors.primary }]}>My White Ship</Text>
+          <Text style={[styles.brandName, { color: colors.primary }]}>White Ship</Text>
         </View>
         <TouchableOpacity onPress={handleSkip} style={styles.skipButton}>
           <Text style={[styles.skipText, { color: colors.textSecondary }]}>Skip</Text>

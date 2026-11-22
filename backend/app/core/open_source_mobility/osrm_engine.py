@@ -46,7 +46,7 @@ class OSRMEngine:
             "steps": "true",
             "annotations": "distance,duration",
         }
-        headers = {"User-Agent": "MyWhiteShip-OSRM-Client/1.0"}
+        headers = {"User-Agent": "WhiteShip-OSRM-Client/1.0"}
 
         try:
             async with httpx.AsyncClient(timeout=4.5) as client:
@@ -91,7 +91,7 @@ class OSRMEngine:
         coord_str = ";".join([f"{lon},{lat}" for lat, lon in coordinates])
         url = f"{cls.get_base_url()}/table/v1/{profile}/{coord_str}"
         params = {"annotations": "distance,duration"}
-        headers = {"User-Agent": "MyWhiteShip-OSRM-Client/1.0"}
+        headers = {"User-Agent": "WhiteShip-OSRM-Client/1.0"}
 
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:

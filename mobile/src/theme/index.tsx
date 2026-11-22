@@ -27,7 +27,7 @@ export interface ThemeColors {
   mapLand: string;
 }
 
-// Canonical "My White Ship" Purple and White Design System
+// Canonical "White Ship" Purple and White Design System
 export const LIGHT_THEME: ThemeColors = {
   background: '#F5F1FF', // Lavender Background
   surface: '#FFFFFF', // White

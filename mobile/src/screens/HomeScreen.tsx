@@ -207,7 +207,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             <Image source={require('../../assets/icon.png')} style={styles.logoIconImage} resizeMode="cover" />
           </View>
           <View>
-            <Text style={[styles.brandTitle, { color: colors.primary }]}>My White Ship</Text>
+            <Text style={[styles.brandTitle, { color: colors.primary }]}>White Ship</Text>
             <TouchableOpacity
               style={styles.citySelectorRow}
               onPress={() => setCityModalVisible(true)}
@@ -478,7 +478,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                 </View>
               </View>
               <Text style={[styles.fareIntelSubText, { color: colors.textSecondary }]}>
-                Compare multi-provider market fares against My White Ship savings
+                Compare multi-provider market fares against White Ship savings
               </Text>
             </View>
           </View>
@@ -519,7 +519,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               </TouchableOpacity>
             </View>
             <Text style={[styles.modalSheetSubtitle, { color: colors.textSecondary }]}>
-              My White Ship covers major metropolitan and IT commute corridors
+              White Ship covers major metropolitan and IT commute corridors
             </Text>
 
             <FlatList

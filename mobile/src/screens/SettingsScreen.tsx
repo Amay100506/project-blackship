@@ -146,7 +146,7 @@ export const SettingsScreen = ({ navigation }: any) => {
         </View>
 
         <Text style={[styles.versionText, { color: colors.textMuted }]}>
-          My White Ship Platform • v1.0.0 Production Release (Pan-India)
+          White Ship Platform • v1.0.0 Production Release (Pan-India)
         </Text>
       </ScrollView>
     </View>

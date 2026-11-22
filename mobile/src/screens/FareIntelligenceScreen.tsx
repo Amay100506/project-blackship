@@ -206,7 +206,7 @@ export const FareIntelligenceScreen = ({ navigation }: any) => {
             <View style={[styles.savingsHeroCard, { backgroundColor: colors.primary }]}>
               <View style={styles.savingsHeroTop}>
                 <View>
-                  <Text style={styles.savingsHeroTag}>SMART SAVINGS WITH MY WHITE SHIP</Text>
+                  <Text style={styles.savingsHeroTag}>SMART SAVINGS WITH WHITE SHIP</Text>
                   <Text style={styles.savingsHeroHeadline}>
                     Save ₹{fareData.white_ship_shared.potential_savings_inr} ({fareData.white_ship_shared.potential_savings_pct}%)
                   </Text>
@@ -223,7 +223,7 @@ export const FareIntelligenceScreen = ({ navigation }: any) => {
                 </View>
                 <Text style={styles.breakdownDivider}>➔</Text>
                 <View style={styles.breakdownCol}>
-                  <Text style={styles.breakdownLabel}>MY WHITE SHIP SHARED</Text>
+                  <Text style={styles.breakdownLabel}>WHITE SHIP SHARED</Text>
                   <Text style={styles.breakdownValueShared}>₹{fareData.white_ship_shared.shared_fare_per_person}</Text>
                 </View>
               </View>
@@ -234,7 +234,7 @@ export const FareIntelligenceScreen = ({ navigation }: any) => {
                 activeOpacity={0.8}
               >
                 <Text style={[styles.findCommutersText, { color: colors.primary }]}>
-                  🚗 Find Shared Co-Riders on My White Ship
+                  🚗 Find Shared Co-Riders on White Ship
                 </Text>
               </TouchableOpacity>
             </View>
@@ -423,7 +423,7 @@ export const FareIntelligenceScreen = ({ navigation }: any) => {
             {showStatusDetails && (
               <View style={styles.transparencyBody}>
                 <Text style={[styles.transparencyDesc, { color: colors.textSecondary }]}>
-                  My White Ship strictly adheres to mobility provider API terms and never scrapes or reverse-engineers third-party apps:
+                  White Ship strictly adheres to mobility provider API terms and never scrapes or reverse-engineers third-party apps:
                 </Text>
                 {fareData?.provider_statuses.map((p) => (
                   <View key={p.provider_id} style={[styles.providerStatusRow, { borderBottomColor: colors.cardBorder }]}>

@@ -70,7 +70,7 @@ async def get_open_source_route(payload: RouteRequest):
     summary="Compute intermodal commute: Shared First-Mile Pool + Metro Transit (MOTIS)",
 )
 async def get_intermodal_commute_route(payload: IntermodalRequest):
-    """Plans multi-modal commutes combining My White Ship pooled rides with rapid transit."""
+    """Plans multi-modal commutes combining White Ship pooled rides with rapid transit."""
     return await mobility_orchestrator.get_intermodal_commute(
         origin_lat=payload.origin_lat,
         origin_lng=payload.origin_lng,

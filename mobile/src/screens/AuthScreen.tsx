@@ -55,7 +55,7 @@ export const AuthScreen = ({ navigation }: any) => {
         <View style={styles.logoBadge}>
           <Image source={require('../../assets/icon.png')} style={styles.logoImage} resizeMode="cover" />
         </View>
-        <Text style={[styles.brandTitle, { color: colors.primary }]}>My White Ship</Text>
+        <Text style={[styles.brandTitle, { color: colors.primary }]}>White Ship</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
           {step === 'phone' ? 'Continue with mobile number' : `Enter OTP sent to +91 ${phone}`}
         </Text>

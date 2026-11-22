@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     # ── Observability ──────────────────────────────────────────────────────────
     SENTRY_DSN: str = ""
 
-    PROJECT_NAME: str = "Black Ship"
+    PROJECT_NAME: str = "White Ship"
     DEBUG: bool = True
 
     # ── Matching Thresholds ────────────────────────────────────────────────────

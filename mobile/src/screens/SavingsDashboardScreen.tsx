@@ -48,7 +48,7 @@ export const SavingsDashboardScreen = ({ navigation }: any) => {
           <Text style={styles.heroSubLabel}>TOTAL MONEY SAVED</Text>
           <Text style={styles.heroAmount}>₹{totalSaved.toLocaleString('en-IN')}</Text>
           <Text style={styles.heroTagline}>
-            By choosing shared intra-city commutes on My White Ship
+            By choosing shared intra-city commutes on White Ship
           </Text>
         </View>
 

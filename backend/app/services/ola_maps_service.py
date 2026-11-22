@@ -36,7 +36,7 @@ class OlaMapsService:
         return {
             "X-Request-Id": str(uuid.uuid4()),
             "Content-Type": "application/json",
-            "User-Agent": "MyWhiteShip-Mobility/1.0",
+            "User-Agent": "WhiteShip-Mobility/1.0",
         }
 
     async def get_access_token(self) -> Optional[str]:

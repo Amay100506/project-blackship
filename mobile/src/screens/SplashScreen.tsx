@@ -25,7 +25,7 @@ export const SplashScreen = ({ navigation }: any) => {
             resizeMode="cover"
           />
         </View>
-        <Text style={styles.title}>My White Ship</Text>
+        <Text style={styles.title}>White Ship</Text>
       </View>
 
       {/* Visual Car & Highway Illusion at Bottom */}

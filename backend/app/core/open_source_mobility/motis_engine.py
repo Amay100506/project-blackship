@@ -2,7 +2,7 @@
 GitHub: https://github.com/motis-project/motis
 
 Specializes in intermodal routing: combining public transit (Metro, commuter rail, buses)
-with on-demand first/last-mile ride pooling (My White Ship shared rides).
+with on-demand first/last-mile ride pooling (White Ship shared rides).
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ class MOTISEngine:
     ) -> Dict[str, Any]:
         """Compute an intermodal commute itinerary combining First-Mile Shared Pool with Public Transit."""
         url = f"{cls.get_base_url()}/intermodal"
-        headers = {"User-Agent": "MyWhiteShip-MOTIS-Client/1.0"}
+        headers = {"User-Agent": "WhiteShip-MOTIS-Client/1.0"}
 
         # Attempt remote MOTIS call if available
         try:
@@ -110,7 +110,7 @@ class MOTISEngine:
                 {
                     "mode": "shared_ride",
                     "mode_icon": "🚗",
-                    "description": f"My White Ship Shared Pool to nearest Metro Station ({first_mile_km} km)",
+                    "description": f"White Ship Shared Pool to nearest Metro Station ({first_mile_km} km)",
                     "distance_km": first_mile_km,
                     "duration_minutes": round(first_mile_km * 2.2),
                     "cost_inr": shared_first_mile_fare,
