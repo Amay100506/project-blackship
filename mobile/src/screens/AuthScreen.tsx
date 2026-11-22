@@ -204,7 +204,7 @@ export const AuthScreen = ({ navigation }: any) => {
                 style={[
                   styles.genderChip,
                   { borderColor: gender === 'male' ? colors.primary : colors.cardBorder },
-                  gender === 'male' && { backgroundColor: '#F0EBFF' },
+                  gender === 'male' && { backgroundColor: colors.surfaceLight },
                 ]}
                 onPress={() => setGender('male')}
               >
@@ -216,12 +216,12 @@ export const AuthScreen = ({ navigation }: any) => {
               <TouchableOpacity
                 style={[
                   styles.genderChip,
-                  { borderColor: gender === 'female' ? colors.primary : colors.cardBorder },
-                  gender === 'female' && { backgroundColor: '#F0EBFF' },
+                  { borderColor: gender === 'female' ? '#FF2680' : colors.cardBorder },
+                  gender === 'female' && { backgroundColor: '#FCE8F0' },
                 ]}
                 onPress={() => setGender('female')}
               >
-                <Text style={[styles.genderChipText, { color: gender === 'female' ? colors.primary : colors.textPrimary }]}>
+                <Text style={[styles.genderChipText, { color: gender === 'female' ? '#FF2680' : colors.textPrimary, fontWeight: gender === 'female' ? '700' : '500' }]}>
                   👩 Female
                 </Text>
               </TouchableOpacity>
@@ -230,7 +230,7 @@ export const AuthScreen = ({ navigation }: any) => {
                 style={[
                   styles.genderChip,
                   { borderColor: gender === 'other' ? colors.primary : colors.cardBorder },
-                  gender === 'other' && { backgroundColor: '#F0EBFF' },
+                  gender === 'other' && { backgroundColor: colors.surfaceLight },
                 ]}
                 onPress={() => setGender('other')}
               >
@@ -239,6 +239,14 @@ export const AuthScreen = ({ navigation }: any) => {
                 </Text>
               </TouchableOpacity>
             </View>
+
+            {gender === 'female' && (
+              <View style={[styles.womenNoticeBox, { backgroundColor: '#FCE8F0', borderColor: '#FF2680' }]}>
+                <Text style={{ fontSize: 12, color: '#FF2680', fontWeight: '800' }}>
+                  🌸 Dedicated Women-Only Section & Pink Neon Theme (Day & Night) will be activated!
+                </Text>
+              </View>
+            )}
 
             {/* Submit Button */}
             <Button
@@ -427,6 +435,13 @@ const styles = StyleSheet.create({
   genderChipText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  womenNoticeBox: {
+    marginTop: 12,
+    padding: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    alignItems: 'center',
   },
   otpSubPrompt: {
     fontSize: 13,

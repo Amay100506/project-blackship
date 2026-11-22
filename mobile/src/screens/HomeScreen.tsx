@@ -44,7 +44,7 @@ interface VehicleCategory {
 }
 
 export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, isWomenMode, toggleWomenMode } = useTheme();
   const insets = useSafeAreaInsets();
   const topSafeInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 44) + 8;
   const {
@@ -108,22 +108,22 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       },
       {
         id: 'car',
-        name: 'Car',
-        icon: '🚙',
-        savingsBadge: 'Save 60%',
+        name: isWomenMode ? 'Women-Only Car' : 'Car',
+        icon: isWomenMode ? '🌸' : '🚙',
+        savingsBadge: isWomenMode ? 'Women Pool' : 'Save 60%',
         eta: '4 min',
         fare: car.fareRupees,
       },
       {
         id: 'cab',
-        name: 'Cab',
-        icon: '🚗',
+        name: isWomenMode ? 'Women-Only Cab' : 'Cab',
+        icon: isWomenMode ? '🚖' : '🚗',
         savingsBadge: 'Save 35%',
         eta: '3 min',
         fare: cab.fareRupees,
       },
     ];
-  }, [tripDistanceKm]);
+  }, [tripDistanceKm, isWomenMode]);
 
   const activeVehicleData = useMemo(() => {
     return vehicleCategories.find((v) => v.id === selectedVehicle) || vehicleCategories[2];
@@ -261,7 +261,14 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             <Image source={require('../../assets/icon.png')} style={styles.logoIconImage} resizeMode="cover" />
           </View>
           <View>
-            <Text style={[styles.brandTitle, { color: colors.primary }]}>White Ship</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={[styles.brandTitle, { color: colors.primary }]}>White Ship</Text>
+              {isWomenMode && (
+                <View style={[styles.womenPillTag, { backgroundColor: colors.surfaceLight, borderColor: colors.primary }]}>
+                  <Text style={[styles.womenPillTagText, { color: colors.primary }]}>🌸 Women-Only</Text>
+                </View>
+              )}
+            </View>
             <TouchableOpacity
               style={[
                 styles.autoDetectedLocationPill,
@@ -324,6 +331,42 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         contentContainerStyle={styles.scrollAreaContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* DEDICATED WOMEN COMMUTE & SAFETY SECTION */}
+        {isWomenMode && (
+          <View style={styles.womenBannerWrapper}>
+            <View style={[styles.womenBannerCard, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
+              <View style={styles.womenBannerHeader}>
+                <View style={[styles.womenEmblemBadge, { backgroundColor: colors.surfaceLight }]}>
+                  <Text style={{ fontSize: 24 }}>🌸</Text>
+                </View>
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={[styles.womenBannerTitle, { color: colors.primary }]}>
+                      Dedicated Women Section
+                    </Text>
+                    <Badge label="100% Female Verified" variant="success" size="sm" />
+                  </View>
+                  <Text style={[styles.womenBannerSubtitle, { color: colors.textSecondary }]}>
+                    All co-riders, leads and carpools on Uber & Rapido are matched exclusively with verified women commuters.
+                  </Text>
+                </View>
+              </View>
+
+              <View style={[styles.womenPillsRow, { borderTopColor: colors.cardBorder }]}>
+                <View style={[styles.womenPillItem, { backgroundColor: colors.surfaceLight }]}>
+                  <Text style={[styles.womenPillText, { color: colors.textPrimary }]}>👩 Female Leads Only</Text>
+                </View>
+                <View style={[styles.womenPillItem, { backgroundColor: colors.surfaceLight }]}>
+                  <Text style={[styles.womenPillText, { color: colors.textPrimary }]}>🚨 1091 Women Helpline</Text>
+                </View>
+                <View style={[styles.womenPillItem, { backgroundColor: colors.surfaceLight }]}>
+                  <Text style={[styles.womenPillText, { color: colors.textPrimary }]}>🛡️ Safe Meetups</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        )}
+
         {/* 2. DUAL MODE TABS: FIND A SHARED RIDE vs OFFER A RIDE */}
         <View style={styles.modeTabsWrapper}>
           <View style={[styles.modeTabsContainer, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
@@ -877,6 +920,68 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.4,
+  },
+  womenPillTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  womenPillTagText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  womenBannerWrapper: {
+    marginHorizontal: SPACING.lg,
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.xs,
+  },
+  womenBannerCard: {
+    borderRadius: RADIUS.xl,
+    borderWidth: 1.5,
+    padding: SPACING.md,
+    shadowColor: '#FF2680',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  womenBannerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
+  },
+  womenEmblemBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  womenBannerTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  womenBannerSubtitle: {
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
+  },
+  womenPillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingTop: 8,
+    borderTopWidth: 1,
+  },
+  womenPillItem: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+  },
+  womenPillText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   autoDetectedLocationPill: {
     flexDirection: 'row',

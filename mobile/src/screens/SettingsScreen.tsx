@@ -6,7 +6,7 @@ import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 
 export const SettingsScreen = ({ navigation }: any) => {
-  const { colors, isDark, toggleTheme } = useTheme();
+  const { colors, isDark, isWomenMode, toggleTheme, toggleWomenMode } = useTheme();
   const [notifications, setNotifications] = useState(true);
   const [exactLocation, setExactLocation] = useState(true);
   const [corporateSharing, setCorporateSharing] = useState(true);
@@ -46,19 +46,43 @@ export const SettingsScreen = ({ navigation }: any) => {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Appearance & Theme Selector */}
-        <Text style={[styles.sectionHeading, { color: colors.textMuted }]}>APPEARANCE</Text>
+        <Text style={[styles.sectionHeading, { color: colors.textMuted }]}>APPEARANCE & THEME</Text>
         <Card style={{ backgroundColor: colors.surface, borderColor: colors.cardBorder }}>
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>Dark Mode</Text>
               <Text style={[styles.settingSub, { color: colors.textSecondary }]}>
-                {isDark ? 'Cosmic Dark Navy Active' : 'Clean Porcelain Light Active'}
+                {isDark
+                  ? isWomenMode
+                    ? '🌙 Pink Neon Night Theme Active'
+                    : '🌙 Cosmic Dark Navy Active'
+                  : isWomenMode
+                    ? '☀️ Pink Neon Day Theme Active'
+                    : '☀️ Clean Lavender Light Active'}
               </Text>
             </View>
             <Switch
               value={isDark}
               onValueChange={toggleTheme}
               trackColor={{ false: colors.surfaceLight, true: colors.primary }}
+            />
+          </View>
+
+          <View style={[styles.divider, { backgroundColor: colors.cardBorder }]} />
+
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>🌸 Dedicated Women Section</Text>
+              <Text style={[styles.settingSub, { color: colors.textSecondary }]}>
+                {isWomenMode
+                  ? 'Pink Neon Theme & Verified Female Pools Active'
+                  : 'Disabled (Standard Commute Theme)'}
+              </Text>
+            </View>
+            <Switch
+              value={isWomenMode}
+              onValueChange={toggleWomenMode}
+              trackColor={{ false: colors.surfaceLight, true: '#FF2680' }}
             />
           </View>
         </Card>

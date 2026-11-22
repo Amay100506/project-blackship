@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
+import { useRideStore } from '../store/useRideStore';
 
 export interface ThemeColors {
   background: string;
@@ -83,6 +84,62 @@ export const DARK_THEME: ThemeColors = {
   mapLand: '#1D1438',
 };
 
+// ── DEDICATED WOMEN SECTION: PINK NEON DAY THEME (Soft Pink & White) ──
+export const WOMEN_LIGHT_THEME: ThemeColors = {
+  background: '#FFF5F8', // Off-white / very light blush pink
+  surface: '#FFFFFF', // Pure white cards
+  surfaceLight: '#FCE8F0', // Soft pink
+  surfaceElevated: '#FFFFFF',
+  cardBorder: '#FAD1E2',
+  border: '#FAD1E2',
+  primary: '#FF2680', // Hot pink primary accent
+  primaryLight: '#FF5C9D',
+  accent: '#FCE8F0', // Soft pink secondary accent
+  success: '#26B887',
+  successLight: 'rgba(38, 184, 135, 0.12)',
+  warning: '#F59E0B',
+  warningLight: 'rgba(245, 158, 11, 0.12)',
+  danger: '#E85D75',
+  dangerLight: 'rgba(232, 93, 117, 0.12)',
+  textPrimary: '#2D232E', // Dark charcoal
+  text: '#2D232E',
+  textSecondary: '#7A6B7E',
+  textMuted: '#A899AC',
+  white: '#FFFFFF',
+  overlay: 'rgba(45, 35, 46, 0.6)',
+  mapRoad: '#FCE8F0',
+  mapWater: '#FFD6E5',
+  mapLand: '#FFF5F8',
+};
+
+// ── DEDICATED WOMEN SECTION: PINK NEON NIGHT THEME (Dark Neon Pink) ──
+export const WOMEN_DARK_THEME: ThemeColors = {
+  background: '#0D0B10', // Deep black
+  surface: '#191820', // Dark charcoal cards
+  surfaceLight: '#302331', // Muted plum
+  surfaceElevated: '#221F2B',
+  cardBorder: '#3D2A40',
+  border: '#3D2A40',
+  primary: '#FF2680', // Neon hot pink primary accent
+  primaryLight: '#FF5C9D',
+  accent: '#302331', // Muted plum secondary accent
+  success: '#26B887',
+  successLight: 'rgba(38, 184, 135, 0.18)',
+  warning: '#F59E0B',
+  warningLight: 'rgba(245, 158, 11, 0.18)',
+  danger: '#FF4D6D',
+  dangerLight: 'rgba(255, 77, 109, 0.18)',
+  textPrimary: '#F8F7FA', // White / light grey
+  text: '#F8F7FA',
+  textSecondary: '#D4D0DC',
+  textMuted: '#9B94A6',
+  white: '#FFFFFF',
+  overlay: 'rgba(13, 11, 16, 0.8)',
+  mapRoad: '#302331',
+  mapWater: '#1F1424',
+  mapLand: '#0D0B10',
+};
+
 // Default export is the canonical Lavender & Purple Light Theme
 export const COLORS = LIGHT_THEME;
 
@@ -151,26 +208,51 @@ export const SHADOWS = {
 interface ThemeContextType {
   colors: ThemeColors;
   isDark: boolean;
+  isWomenMode: boolean;
   toggleTheme: () => void;
+  toggleWomenMode: () => void;
+  setWomenMode: (enabled: boolean) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
   colors: LIGHT_THEME,
   isDark: false,
+  isWomenMode: false,
   toggleTheme: () => {},
+  toggleWomenMode: () => {},
+  setWomenMode: () => {},
 });
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isDark, setIsDark] = useState(false);
+  const currentUser = useRideStore((s) => s.currentUser);
+  const isFemaleUser = currentUser?.gender === 'female';
+  const [overrideWomenMode, setOverrideWomenMode] = useState<boolean | null>(null);
+
+  const isWomenMode = overrideWomenMode !== null ? overrideWomenMode : isFemaleUser;
 
   const toggleTheme = () => {
     setIsDark((prev) => !prev);
   };
 
-  const colors = isDark ? DARK_THEME : LIGHT_THEME;
+  const toggleWomenMode = () => {
+    setOverrideWomenMode((prev) => (prev === null ? !isFemaleUser : !prev));
+  };
+
+  const setWomenMode = (enabled: boolean) => {
+    setOverrideWomenMode(enabled);
+  };
+
+  const colors = isWomenMode
+    ? isDark
+      ? WOMEN_DARK_THEME
+      : WOMEN_LIGHT_THEME
+    : isDark
+      ? DARK_THEME
+      : LIGHT_THEME;
 
   return (
-    <ThemeContext.Provider value={{ colors, isDark, toggleTheme }}>
+    <ThemeContext.Provider value={{ colors, isDark, isWomenMode, toggleTheme, toggleWomenMode, setWomenMode }}>
       {children}
     </ThemeContext.Provider>
   );
