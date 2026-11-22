@@ -238,6 +238,35 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
     };
   }, [trackingSource, routePoints, dropoffLocation, tripDistanceKm]);
 
+  const handleOpenUber = () => {
+    const pickupLat = pickupLocation.latitude;
+    const pickupLng = pickupLocation.longitude;
+    const dropLat = dropoffLocation?.latitude || pickupLat + 0.05;
+    const dropLng = dropoffLocation?.longitude || pickupLng + 0.05;
+    const pickupName = encodeURIComponent(pickupLocation.name);
+    const dropName = encodeURIComponent(dropoffLocation?.name || 'Destination');
+
+    const uberUrl = `https://m.uber.com/ul/?action=setPickup&client_id=whiteship&pickup[latitude]=${pickupLat}&pickup[longitude]=${pickupLng}&pickup[nickname]=${pickupName}&dropoff[latitude]=${dropLat}&dropoff[longitude]=${dropLng}&dropoff[nickname]=${dropName}`;
+    Linking.openURL(uberUrl).catch(() => {
+      Linking.openURL('https://m.uber.com/looking');
+    });
+  };
+
+  const handleOpenRapido = () => {
+    Linking.openURL('https://www.rapido.bike/').catch(() => {});
+  };
+
+  const handleOpenOla = () => {
+    const pickupLat = pickupLocation.latitude;
+    const pickupLng = pickupLocation.longitude;
+    const dropLat = dropoffLocation?.latitude || pickupLat + 0.05;
+    const dropLng = dropoffLocation?.longitude || pickupLng + 0.05;
+    const olaUrl = `olacabs://app/launch?lat=${pickupLat}&lng=${pickupLng}&drop_lat=${dropLat}&drop_lng=${dropLng}`;
+    Linking.openURL(olaUrl).catch(() => {
+      Linking.openURL('https://book.olacabs.com/');
+    });
+  };
+
   const handleShareTrip = async () => {
     try {
       await Share.share({
@@ -468,21 +497,89 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
           </View>
         )}
 
-        {/* 2. 4-DIGIT RIDE START OTP */}
-        <View style={[styles.otpCard, { backgroundColor: '#F0EBFF', borderColor: colors.primary }]}>
-          <View style={styles.otpLeft}>
-            <Text style={[styles.otpLabel, { color: colors.textSecondary }]}>START PIN</Text>
-            <Text style={[styles.otpNumber, { color: colors.primary }]}>{rideOtp || '4821'}</Text>
+        {/* 2. UBER & RAPIDO COMPANION DISPATCH & FARE SPLIT CARD */}
+        <Card style={[styles.companionCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+          <View style={styles.companionHeaderRow}>
+            <View>
+              <Text style={[styles.companionBadge, { color: colors.primary }]}>
+                UBER & RAPIDO EXTENSION COORDINATOR
+              </Text>
+              <Text style={[styles.companionTitle, { color: colors.textPrimary }]}>
+                Co-Riders Grouped • 1-Tap Book & Split
+              </Text>
+            </View>
+            <View style={[styles.fareSplitPill, { backgroundColor: '#E8FAF2' }]}>
+              <Text style={[styles.fareSplitPillText, { color: colors.success }]}>
+                Save 60% vs Solo
+              </Text>
+            </View>
           </View>
-          <View style={styles.otpRight}>
-            <Text style={[styles.otpHelpText, { color: colors.textPrimary }]}>
-              Share this 4-digit PIN with your driver to verify your identity and start trip tracking.
+
+          <Text style={[styles.companionDescription, { color: colors.textSecondary }]}>
+            Coordinate with your co-riders at the meetup spot, then book an Uber or Rapido together. Share the single ride and split the fare equally.
+          </Text>
+
+          {/* Quick 1-Tap Booking Dispatch Buttons */}
+          <View style={styles.providerButtonsRow}>
+            <TouchableOpacity
+              style={[styles.providerBtn, { backgroundColor: '#000000' }]}
+              onPress={handleOpenUber}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.providerBtnIcon}>⬛</Text>
+              <View>
+                <Text style={styles.providerBtnName}>Book in Uber</Text>
+                <Text style={styles.providerBtnSub}>Pre-filled route</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.providerBtn, { backgroundColor: '#F8B133' }]}
+              onPress={handleOpenRapido}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.providerBtnIcon}>🟡</Text>
+              <View>
+                <Text style={[styles.providerBtnName, { color: '#000000' }]}>Book in Rapido</Text>
+                <Text style={[styles.providerBtnSub, { color: '#4B3F1D' }]}>Auto / Bike pool</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.providerBtn, { backgroundColor: '#1C75BC' }]}
+              onPress={handleOpenOla}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.providerBtnIcon}>🟢</Text>
+              <View>
+                <Text style={styles.providerBtnName}>Book in Ola</Text>
+                <Text style={styles.providerBtnSub}>Prime / Mini</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+
+          {/* Meetup Coordination Box */}
+          <View style={[styles.meetupSpotBox, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
+            <Text style={{ fontSize: 18, marginRight: 8 }}>📍</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.meetupSpotLabel, { color: colors.textSecondary }]}>COMMON MEETUP POINT</Text>
+              <Text style={[styles.meetupSpotName, { color: colors.textPrimary }]} numberOfLines={1}>
+                {pickupLocation.name}
+              </Text>
+              <Text style={[styles.meetupSpotHint, { color: colors.primary }]}>
+                Gather with co-riders here before taxi arrives
+              </Text>
+            </View>
+          </View>
+        </Card>
+
+        {/* 3. MATCHED CO-PASSENGERS & RIDE-SHARE LEAD */}
+        <Card style={[styles.driverCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+          <View style={{ marginBottom: SPACING.xs }}>
+            <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: colors.primary }}>
+              MATCHED CO-PASSENGERS • LEAD COMMUTER
             </Text>
           </View>
-        </View>
-
-        {/* 3. CO-COMMUTER / DRIVER PROFILE */}
-        <Card style={[styles.driverCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
           <View style={styles.driverTopRow}>
             <View style={[styles.avatarBox, { backgroundColor: colors.surfaceLight }]}>
               <Text style={{ fontSize: 26 }}>👨‍💼</Text>
@@ -490,15 +587,15 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
             <View style={styles.driverInfo}>
               <View style={styles.driverNameBadge}>
                 <Text style={[styles.driverName, { color: colors.textPrimary }]}>
-                  {activeDriver?.name || 'Rohit Kulkarni'}
+                  {activeDriver?.name || 'Rohit Kulkarni (Booking Lead)'}
                 </Text>
-                <Badge label="Verified" variant="success" size="sm" />
+                <Badge label="Verified Co-Rider" variant="success" size="sm" />
               </View>
               <Text style={[styles.driverRating, { color: colors.textSecondary }]}>
-                ★ {activeDriver?.rating.toFixed(2) || '4.96'} • {activeDriver?.companyAffiliation || 'Corporate Verified'}
+                ★ {activeDriver?.rating.toFixed(2) || '4.96'} • Infosys Ltd • 142 shared rides
               </Text>
               <Text style={[styles.plateNumber, { color: colors.primary }]}>
-                {activeDriver?.vehicleModel || 'Maruti Baleno'} • {activeDriver?.plateNumber || 'MH 14 GH 7821'}
+                Uber/Rapido Booking Lead • Splitting fare equally
               </Text>
             </View>
           </View>
@@ -527,14 +624,14 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
           {/* Direct Call & Chat links */}
           <View style={styles.quickContactsRow}>
             <TouchableOpacity style={styles.quickContactBtn} onPress={handleCallDriver}>
-              <Text style={[styles.quickContactText, { color: colors.primary }]}>📞 Masked Call</Text>
+              <Text style={[styles.quickContactText, { color: colors.primary }]}>📞 Call Lead Co-Rider</Text>
             </TouchableOpacity>
             <Text style={{ color: colors.cardBorder }}>|</Text>
             <TouchableOpacity
               style={styles.quickContactBtn}
               onPress={() => navigation.navigate('Chat', { groupId: 'group_active_1' })}
             >
-              <Text style={[styles.quickContactText, { color: colors.primary }]}>💬 Live Chat (2)</Text>
+              <Text style={[styles.quickContactText, { color: colors.primary }]}>💬 Group Chat (3)</Text>
             </TouchableOpacity>
           </View>
         </Card>
@@ -743,38 +840,89 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 3,
   },
-  otpCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  companionCard: {
     marginHorizontal: SPACING.lg,
     marginTop: SPACING.md,
     padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
+    borderRadius: RADIUS.xl,
   },
-  otpLeft: {
-    alignItems: 'center',
-    paddingRight: SPACING.md,
-    borderRightWidth: 1,
-    borderRightColor: '#D3C4F8',
+  companionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 6,
   },
-  otpLabel: {
+  companionBadge: {
     fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-  },
-  otpNumber: {
-    fontSize: 24,
     fontWeight: '800',
-    letterSpacing: 2,
+    letterSpacing: 0.8,
   },
-  otpRight: {
-    flex: 1,
-    paddingLeft: SPACING.md,
+  companionTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    marginTop: 2,
   },
-  otpHelpText: {
+  fareSplitPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+  },
+  fareSplitPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  companionDescription: {
     fontSize: 12,
     lineHeight: 16,
+    marginBottom: SPACING.md,
+  },
+  providerButtonsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: SPACING.md,
+  },
+  providerBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: RADIUS.lg,
+    gap: 6,
+  },
+  providerBtnIcon: {
+    fontSize: 14,
+  },
+  providerBtnName: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  providerBtnSub: {
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontSize: 9,
+    fontWeight: '600',
+  },
+  meetupSpotBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  meetupSpotLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  meetupSpotName: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  meetupSpotHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
   },
   driverCard: {
     marginHorizontal: SPACING.lg,
