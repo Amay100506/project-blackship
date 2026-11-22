@@ -25,12 +25,26 @@ const QUICK_MESSAGES = [
 
 export const ChatScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
-  const { chatMessages, sendChatMessage, currentUser, activeDriver, activeGroup } = useRideStore();
+  const {
+    chatMessages,
+    sendChatMessage,
+    currentUser,
+    activeDriver,
+    activeGroup,
+    rideStatus,
+  } = useRideStore();
+
   const [inputText, setInputText] = useState('');
   const [isPeerTyping, setIsPeerTyping] = useState(false);
   const [isFirebaseConnected, setIsFirebaseConnected] = useState(true);
   const [firebaseMessages, setFirebaseMessages] = useState<ChatMessage[]>([]);
   const flatListRef = useRef<FlatList>(null);
+
+  // Ephemeral Group check: temporary groups automatically close once the ride finishes
+  const isGroupClosed =
+    rideStatus === 'completed' ||
+    activeGroup?.status === 'completed' ||
+    Boolean(activeGroup?.is_temporary_closed);
 
   useEffect(() => {
     // 1. Subscribe to Firebase Firestore real-time collection (free tier)
@@ -90,7 +104,7 @@ export const ChatScreen = ({ navigation }: any) => {
   }, [chatMessages, firebaseMessages]);
 
   const handleSend = () => {
-    if (!inputText.trim()) return;
+    if (isGroupClosed || !inputText.trim()) return;
     const text = inputText.trim();
     sendChatMessage(text);
     setInputText('');
@@ -109,6 +123,7 @@ export const ChatScreen = ({ navigation }: any) => {
   };
 
   const handleQuickSend = (text: string) => {
+    if (isGroupClosed) return;
     sendChatMessage(text);
     setTimeout(() => {
       setIsPeerTyping(true);
@@ -129,27 +144,59 @@ export const ChatScreen = ({ navigation }: any) => {
     >
       <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
       <Header
-        title="Ride Group (3)"
-        subtitle={`${activeDriver?.name || 'Rohit K.'}, Ananya & You`}
+        title={isGroupClosed ? 'Ride Group (Closed)' : 'Ride Group (Active)'}
+        subtitle={
+          isGroupClosed
+            ? 'Temporary group automatically closed'
+            : activeDriver?.name
+              ? `${activeDriver.name} & Co-riders`
+              : 'Temporary Commute Coordination'
+        }
         onBack={() => navigation.goBack()}
         rightAction={
           <View style={styles.headerRightRow}>
+            {isGroupClosed ? (
+              <View style={[styles.closedPill, { backgroundColor: '#FEE2E2', borderColor: '#EF4444' }]}>
+                <Text style={styles.closedPillText}>🔒 CLOSED</Text>
+              </View>
+            ) : (
+              <View style={[styles.ephemeralPill, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
+                <Text style={styles.ephemeralPillText}>⏱️ TEMPORARY</Text>
+              </View>
+            )}
             <View style={[styles.firebasePill, { backgroundColor: '#FFF4E5', borderColor: '#FF9800' }]}>
               <Text style={styles.firebasePillText}>🔥 Firebase</Text>
-            </View>
-            <View style={[styles.liveStatusPill, { backgroundColor: '#E8FAF2', borderColor: '#26B887' }]}>
-              <View style={styles.liveGreenDot} />
-              <Text style={styles.liveStatusText}>LIVE</Text>
             </View>
           </View>
         }
       />
 
-      <View style={[styles.encryptedBanner, { backgroundColor: '#F0EBFF', borderColor: colors.cardBorder }]}>
-        <Text style={[styles.encryptedText, { color: colors.primary }]}>
-          🔒 Firebase Real-Time sync • End-to-end encrypted with verified co-commuters.
-        </Text>
-      </View>
+      {/* EPHEMERAL PRIVACY BANNER */}
+      {isGroupClosed ? (
+        <View style={[styles.closedBanner, { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' }]}>
+          <Text style={{ fontSize: 20 }}>🔒</Text>
+          <View style={{ flex: 1, marginLeft: 10 }}>
+            <Text style={[styles.closedBannerTitle, { color: '#B91C1C' }]}>
+              Ride Completed • Group Automatically Disabled
+            </Text>
+            <Text style={[styles.closedBannerSub, { color: '#7F1D1D' }]}>
+              In accordance with DPDP Act privacy rules, this temporary coordination group was automatically closed when the ride finished. No further messages can be sent.
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <View style={[styles.temporaryBanner, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
+          <Text style={{ fontSize: 16 }}>⏱️</Text>
+          <View style={{ flex: 1, marginLeft: 8 }}>
+            <Text style={[styles.temporaryBannerTitle, { color: colors.textPrimary }]}>
+              Temporary Ride Coordination Group
+            </Text>
+            <Text style={[styles.temporaryBannerSub, { color: colors.textSecondary }]}>
+              Created for meetup and route coordination only. Automatically dissolves upon ride completion.
+            </Text>
+          </View>
+        </View>
+      )}
 
       <FlatList
         ref={flatListRef}
@@ -158,7 +205,10 @@ export const ChatScreen = ({ navigation }: any) => {
         contentContainerStyle={styles.messagesList}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => {
-          const isMe = item.sender_id === currentUser?.id || item.sender_id === 'self' || (Boolean(currentUser?.name) && item.sender_name === currentUser?.name);
+          const isMe =
+            item.sender_id === currentUser?.id ||
+            item.sender_id === 'self' ||
+            (Boolean(currentUser?.name) && item.sender_name === currentUser?.name);
           return (
             <View style={[styles.messageRow, isMe ? styles.myMessageRow : styles.otherMessageRow]}>
               {!isMe && (
@@ -215,37 +265,54 @@ export const ChatScreen = ({ navigation }: any) => {
         }
       />
 
-      {/* QUICK REPLY PILLS */}
-      <View style={styles.quickRepliesContainer}>
-        {QUICK_MESSAGES.map((msg, i) => (
-          <TouchableOpacity
-            key={i}
-            style={[styles.quickChip, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}
-            onPress={() => handleQuickSend(msg)}
-          >
-            <Text style={[styles.quickChipText, { color: colors.primary }]}>{msg}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {/* QUICK REPLY PILLS & INPUT ROW (Only active while ride is ongoing) */}
+      {!isGroupClosed ? (
+        <>
+          <View style={styles.quickRepliesContainer}>
+            {QUICK_MESSAGES.map((msg, i) => (
+              <TouchableOpacity
+                key={i}
+                style={[styles.quickChip, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}
+                onPress={() => handleQuickSend(msg)}
+              >
+                <Text style={[styles.quickChipText, { color: colors.primary }]}>{msg}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
 
-      {/* INPUT ROW */}
-      <View style={[styles.inputContainer, { backgroundColor: colors.surface, borderTopColor: colors.cardBorder }]}>
-        <TextInput
-          style={[styles.textInput, { backgroundColor: colors.surfaceLight, color: colors.textPrimary, borderColor: colors.cardBorder }]}
-          placeholder="Message ride group..."
-          placeholderTextColor={colors.textSecondary}
-          value={inputText}
-          onChangeText={setInputText}
-          onSubmitEditing={handleSend}
-          returnKeyType="send"
-        />
-        <TouchableOpacity
-          style={[styles.sendButton, { backgroundColor: colors.primary }]}
-          onPress={handleSend}
-        >
-          <Text style={styles.sendIcon}>➔</Text>
-        </TouchableOpacity>
-      </View>
+          <View style={[styles.inputContainer, { backgroundColor: colors.surface, borderTopColor: colors.cardBorder }]}>
+            <TextInput
+              style={[styles.textInput, { backgroundColor: colors.surfaceLight, color: colors.textPrimary, borderColor: colors.cardBorder }]}
+              placeholder="Message ride group..."
+              placeholderTextColor={colors.textSecondary}
+              value={inputText}
+              onChangeText={setInputText}
+              onSubmitEditing={handleSend}
+              returnKeyType="send"
+            />
+            <TouchableOpacity
+              style={[styles.sendButton, { backgroundColor: colors.primary }]}
+              onPress={handleSend}
+            >
+              <Text style={styles.sendIcon}>➔</Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      ) : (
+        <View style={[styles.closedInputContainer, { backgroundColor: colors.surface, borderTopColor: colors.cardBorder }]}>
+          <View style={[styles.closedInputInner, { backgroundColor: colors.surfaceLight, borderColor: colors.cardBorder }]}>
+            <Text style={{ fontSize: 22 }}>🔒</Text>
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={[styles.closedInputTitle, { color: colors.textPrimary }]}>
+                Temporary Chat Disabled
+              </Text>
+              <Text style={[styles.closedInputSub, { color: colors.textSecondary }]}>
+                This ride has concluded. Group messaging is automatically disabled to protect privacy.
+              </Text>
+            </View>
+          </View>
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 };
@@ -259,6 +326,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  ephemeralPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  ephemeralPillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#D97706',
+  },
+  closedPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  closedPillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#DC2626',
+  },
   firebasePill: {
     paddingHorizontal: 7,
     paddingVertical: 3,
@@ -270,44 +359,54 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#D97706',
   },
-  liveStatusPill: {
+  temporaryBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
+    marginHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
   },
-  liveGreenDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#26B887',
-    marginRight: 4,
+  temporaryBannerTitle: {
+    fontSize: 12,
+    fontWeight: '700',
   },
-  liveStatusText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#26B887',
-  },
-  encryptedBanner: {
-    paddingVertical: 8,
-    paddingHorizontal: SPACING.md,
-    borderBottomWidth: 1,
-    alignItems: 'center',
-  },
-  encryptedText: {
+  temporaryBannerSub: {
     fontSize: 11,
-    fontWeight: '600',
+    marginTop: 1,
+  },
+  closedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  closedBannerTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  closedBannerSub: {
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 2,
   },
   messagesList: {
-    padding: SPACING.md,
-    paddingBottom: SPACING.lg,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 12,
   },
   messageRow: {
     flexDirection: 'row',
-    marginBottom: SPACING.sm,
     alignItems: 'flex-end',
+    gap: 8,
   },
   myMessageRow: {
     justifyContent: 'flex-end',
@@ -321,20 +420,18 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 6,
-    marginBottom: 2,
   },
   bubble: {
     maxWidth: '78%',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 18,
+    borderRadius: RADIUS.lg,
   },
   myBubble: {
-    borderBottomRightRadius: 4,
+    borderBottomRightRadius: 2,
   },
   otherBubble: {
-    borderBottomLeftRadius: 4,
+    borderBottomLeftRadius: 2,
     borderWidth: 1,
   },
   senderName: {
@@ -358,27 +455,26 @@ const styles = StyleSheet.create({
   checkMark: {
     fontSize: 10,
     color: '#E0D4FC',
-    fontWeight: '700',
   },
   typingIndicatorRow: {
-    marginTop: 6,
-    marginBottom: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
   typingBubble: {
     alignSelf: 'flex-start',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 14,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
   },
   typingText: {
-    fontSize: 11,
+    fontSize: 12,
     fontStyle: 'italic',
   },
   quickRepliesContainer: {
     flexDirection: 'row',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     gap: 8,
   },
   quickChip: {
@@ -388,15 +484,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   quickChipText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '500',
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderTopWidth: 1,
+    gap: 10,
   },
   textInput: {
     flex: 1,
@@ -412,11 +509,31 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 8,
   },
   sendIcon: {
     color: '#FFFFFF',
     fontSize: 16,
+    fontWeight: 'bold',
+  },
+  closedInputContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+  },
+  closedInputInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+  },
+  closedInputTitle: {
+    fontSize: 13,
     fontWeight: '700',
+  },
+  closedInputSub: {
+    fontSize: 11,
+    marginTop: 1,
   },
 });

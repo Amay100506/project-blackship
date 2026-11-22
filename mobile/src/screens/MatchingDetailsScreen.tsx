@@ -95,7 +95,7 @@ export const MatchingDetailsScreen = ({ navigation, route }: any) => {
             }
             routePoints={routePoints}
             vehicleType="car"
-            height={200}
+            height={300}
             showNearbyDrivers={false}
           />
         </View>

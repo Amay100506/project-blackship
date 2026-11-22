@@ -130,6 +130,29 @@ export async function sendFirestoreChatMessage(
   }
 }
 
+/**
+ * Automatically archives and closes a temporary ride group upon ride completion.
+ * Disables any further messaging to uphold DPDP Act privacy.
+ */
+export async function closeTemporaryRideGroup(groupId: string): Promise<boolean> {
+  try {
+    const groupDocRef = doc(db, 'ride_groups', groupId);
+    await setDoc(
+      groupDocRef,
+      {
+        status: 'completed',
+        is_temporary_closed: true,
+        closedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return true;
+  } catch (error) {
+    console.warn('[Firebase Firestore] Error closing temporary ride group:', error);
+    return false;
+  }
+}
+
 // ==========================================
 // 2. REAL-TIME ACTIVE TRIP & TELEMETRY STREAM
 // ==========================================

@@ -68,6 +68,8 @@ export interface RideGroup {
   status: 'forming' | 'locked' | 'departed' | 'completed' | 'cancelled';
   max_members: number;
   created_at: string;
+  is_temporary_closed?: boolean;
+  closed_at?: string;
 }
 
 export interface GroupMember {

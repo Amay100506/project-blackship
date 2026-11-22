@@ -18,6 +18,7 @@ import {
   streamDriverTelemetryToFirestore,
   saveCloudUserProfile,
   fetchCloudUserProfile,
+  closeTemporaryRideGroup,
 } from '../services/firebase';
 import { deviceLocationService, DeviceLocationData } from '../services/deviceLocationService';
 import {
@@ -28,6 +29,11 @@ import {
   calculateDistanceKm,
   calculateEtaMinutes,
 } from '../services/indiaLocationService';
+import {
+  EmergencyContact,
+  autoDetectEmergencyContactsFromPhone,
+  sendEmergencySms,
+} from '../services/contactService';
 
 export interface ActiveDriverInfo {
   name: string;
@@ -110,6 +116,11 @@ interface RideState {
   loadGroupDetails: (groupId: string) => Promise<void>;
   sendChatMessage: (content: string) => Promise<void>;
   triggerSos: (message?: string) => Promise<void>;
+  emergencyContacts: EmergencyContact[];
+  setEmergencyContacts: (contacts: EmergencyContact[]) => void;
+  addEmergencyContact: (contact: EmergencyContact) => void;
+  removeEmergencyContact: (contactId: string) => void;
+  detectAndSyncPhoneContacts: () => Promise<EmergencyContact[]>;
   fetchSavings: () => Promise<void>;
   fetchCommunities: () => Promise<void>;
 }
@@ -198,6 +209,42 @@ export const useRideStore = create<RideState>((set, get) => ({
   tripEtaMinutes: 16,
   rideOtp: '4821',
   currentTripId: null,
+
+  // Emergency SOS Contacts
+  emergencyContacts: [
+    {
+      id: 'demo_1',
+      name: 'Maa (Emergency)',
+      phone: '+91 98200 99881',
+      relation: 'Mother',
+      isAutoDetected: true,
+      addedAt: new Date().toISOString(),
+    },
+  ],
+  setEmergencyContacts: (contacts) => set({ emergencyContacts: contacts }),
+  addEmergencyContact: (contact) => {
+    const existing = get().emergencyContacts;
+    const exists = existing.some((c) => c.phone.replace(/[^\d+]/g, '') === contact.phone.replace(/[^\d+]/g, ''));
+    if (!exists) {
+      set({ emergencyContacts: [...existing, contact] });
+    }
+  },
+  removeEmergencyContact: (contactId) => {
+    set({ emergencyContacts: get().emergencyContacts.filter((c) => c.id !== contactId) });
+  },
+  detectAndSyncPhoneContacts: async () => {
+    const detected = await autoDetectEmergencyContactsFromPhone();
+    if (detected.length > 0) {
+      const existing = get().emergencyContacts;
+      const existingPhones = new Set(existing.map((c) => c.phone.replace(/[^\d+]/g, '')));
+      const newContacts = detected.filter((c) => !existingPhones.has(c.phone.replace(/[^\d+]/g, '')));
+      if (newContacts.length > 0) {
+        set({ emergencyContacts: [...existing, ...newContacts] });
+      }
+      return newContacts;
+    }
+    return [];
+  },
 
   // Uber-like Live Device GPS State
   userLiveLocation: null,
@@ -496,6 +543,19 @@ export const useRideStore = create<RideState>((set, get) => ({
         status: 'completed',
       } as any).catch(() => null);
     }
+    // Automatically disable and close the temporary ride group upon ride completion
+    const currentGroup = get().activeGroup;
+    if (currentGroup) {
+      set({
+        activeGroup: {
+          ...currentGroup,
+          status: 'completed',
+          is_temporary_closed: true,
+          closed_at: new Date().toISOString(),
+        },
+      });
+      closeTemporaryRideGroup(currentGroup.id).catch(() => null);
+    }
   },
 
   resetRideBooking: () => {
@@ -717,6 +777,15 @@ export const useRideStore = create<RideState>((set, get) => ({
   },
 
   sendChatMessage: async (content: string) => {
+    // Ephemeral check: Temporary groups automatically disable messaging once the ride is completed
+    const isCompleted =
+      get().rideStatus === 'completed' ||
+      get().activeGroup?.status === 'completed' ||
+      Boolean(get().activeGroup?.is_temporary_closed);
+    if (isCompleted) {
+      console.warn('Temporary ride group is closed. Messaging is disabled after ride completion.');
+      return;
+    }
     const currentGroup = get().activeGroup;
     const user = get().currentUser;
     const newMsg: ChatMessage = {
@@ -761,8 +830,19 @@ export const useRideStore = create<RideState>((set, get) => ({
         group_id: get().activeGroup?.id,
         lat: loc.latitude,
         lng: loc.longitude,
-        message: message || 'EMERGENCY SOS: Panic signal from Black Ship Pan-India Mobility App',
+        message: message || 'EMERGENCY SOS: Panic signal from White Ship Pan-India Mobility App',
       });
+
+      // Automatically dispatch live tracking emergency alert to all saved emergency contacts
+      const contacts = get().emergencyContacts;
+      if (contacts && contacts.length > 0) {
+        const phoneNumbers = contacts.map((c) => c.phone);
+        const liveCoords = get().userLiveLocation || loc;
+        const trackingUrl = `http://192.168.0.105:8080/track.html?tripId=sos-${Date.now()}&lat=${liveCoords.latitude}&lng=${liveCoords.longitude}&name=${encodeURIComponent(get().currentUser?.name || 'Commuter')}&city=${encodeURIComponent(get().selectedCity?.name || 'Pan-India')}&speed=0`;
+        const userName = get().currentUser?.name || 'Commuter';
+        const userCity = get().selectedCity?.name || 'Pan-India';
+        await sendEmergencySms(phoneNumbers, trackingUrl, userName, userCity, liveCoords);
+      }
     } catch (e) {
       console.log('Local SOS triggered:', e);
     }

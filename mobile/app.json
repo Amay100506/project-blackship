@@ -18,7 +18,8 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "White Ship requires your location to discover matching commuters along your corridor and enable real-time ride tracking.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "White Ship requires background location to verify route progress and power live safety sharing with your emergency contacts.",
-        "NSCameraUsageDescription": "White Ship uses your camera to scan student and corporate IDs for secure community verification."
+        "NSCameraUsageDescription": "White Ship uses your camera to scan student and corporate IDs for secure community verification.",
+        "NSContactsUsageDescription": "White Ship accesses your contacts to automatically detect and import trusted emergency contacts for SOS and live trip safety sharing."
       }
     },
     "android": {
@@ -33,7 +34,8 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION",
         "CAMERA",
-        "INTERNET"
+        "INTERNET",
+        "READ_CONTACTS"
       ]
     },
     "web": {

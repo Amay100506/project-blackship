@@ -39,6 +39,7 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
     userLiveLocation,
     setUserLiveLocation,
     currentTripId,
+    currentUser,
   } = useRideStore();
 
   const [trackingSource, setTrackingSource] = useState<'device_gps' | 'simulation'>('device_gps');
@@ -269,10 +270,31 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
 
   const handleShareTrip = async () => {
     try {
-      await Share.share({
-        message: `🚗 Follow my live shared ride on White Ship in ${selectedCity.name}: https://whiteship.app/track/live-trip-token • Vehicle: ${activeDriver?.vehicleModel} (${activeDriver?.plateNumber}) • Live Speed: ${liveSpeed} km/h`,
-        title: `Track My Live Ride - White Ship`,
-      });
+      const curLat = driverCoord?.latitude || userLiveLocation?.latitude || pickupLocation.latitude;
+      const curLng = driverCoord?.longitude || userLiveLocation?.longitude || pickupLocation.longitude;
+      const googleMapsUrl = `https://www.google.com/maps?q=${curLat},${curLng}&z=16`;
+      const webRadarUrl = `http://192.168.0.105:8080/track.html?tripId=${currentTripId || 'trip_live'}&lat=${curLat}&lng=${curLng}&name=${encodeURIComponent(currentUser?.name || 'Commuter')}&city=${encodeURIComponent(selectedCity.name)}&dest=${encodeURIComponent(dropoffLocation?.name || 'Destination')}&speed=${Math.round(liveSpeed)}`;
+
+      Alert.alert(
+        'Live Web Tracking',
+        'Share your real-time satellite GPS tracking with family & friends:',
+        [
+          {
+            text: '🌐 View Radar in Browser',
+            onPress: () => Linking.openURL(webRadarUrl),
+          },
+          {
+            text: '📤 Share Tracking Link',
+            onPress: async () => {
+              await Share.share({
+                message: `🚗 Follow my live shared ride on White Ship in ${selectedCity.name}!\n\n📍 Live Google Maps Pin:\n${googleMapsUrl}\n\n🌐 Live Web Radar Dashboard:\n${webRadarUrl}\n\nVehicle: ${activeDriver?.vehicleModel || 'Car'} (${activeDriver?.plateNumber || 'Verified'}) • Speed: ${Math.round(liveSpeed)} km/h\n🛡️ 24/7 White Ship Safety Shield Active.`,
+                title: `Track My Live Ride - White Ship`,
+              });
+            },
+          },
+          { text: 'Cancel', style: 'cancel' },
+        ]
+      );
     } catch {
       Alert.alert('Share Link Ready', 'Live web tracking link generated and copied.');
     }
@@ -421,7 +443,7 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
             isTracking={true}
             followDriver={true}
             vehicleType={selectedVehicleTier as any || 'car'}
-            height={290}
+            height={420}
             showNearbyDrivers={false}
           />
 

@@ -80,7 +80,7 @@ export const CreateJourneyScreen = ({ navigation }: any) => {
             }
             routePoints={routePoints}
             vehicleType="car"
-            height={180}
+            height={280}
             showNearbyDrivers={false}
           />
         </View>

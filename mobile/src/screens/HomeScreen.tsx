@@ -429,7 +429,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             userLocation={userLiveLocation ? { latitude: userLiveLocation.latitude, longitude: userLiveLocation.longitude } : undefined}
             routePoints={routePoints}
             vehicleType={selectedVehicle}
-            height={240}
+            height={360}
             showNearbyDrivers={true}
             isPanIndia={selectedCity.id === 'pan_india'}
           />
