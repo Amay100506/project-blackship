@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
-  TouchableOpacity,
+  TouchableWithoutFeedback,
   Text,
   StyleSheet,
   ActivityIndicator,
   ViewStyle,
   TextStyle,
   StyleProp,
+  Animated,
 } from 'react-native';
 import { useTheme, RADIUS, SHADOWS } from '../theme';
 
@@ -34,6 +35,27 @@ export const Button: React.FC<ButtonProps> = ({
   icon,
 }) => {
   const { colors } = useTheme();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    if (disabled || loading) return;
+    Animated.spring(scaleAnim, {
+      toValue: 0.96,
+      friction: 8,
+      tension: 100,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    if (disabled || loading) return;
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 100,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const getBackgroundColor = () => {
     if (disabled) return colors.surfaceLight;
@@ -79,43 +101,48 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.8}
+    <TouchableWithoutFeedback
       onPress={onPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
       disabled={disabled || loading}
-      style={[
-        styles.button,
-        getPadding(),
-        {
-          backgroundColor: getBackgroundColor(),
-          borderColor: getBorderColor(),
-        },
-        variant === 'primary' ? SHADOWS.sm : {},
-        style,
-      ]}
     >
-      {loading ? (
-        <ActivityIndicator size="small" color={getTextColor()} />
-      ) : (
-        <>
-          {icon}
-          <Text
-            style={[
-              styles.text,
-              {
-                color: getTextColor(),
-                fontSize: size === 'sm' ? 12 : size === 'lg' ? 16 : 14,
-                fontWeight: size === 'lg' ? '700' : '600',
-              },
-              icon ? { marginLeft: 8 } : {},
-              textStyle,
-            ]}
-          >
-            {title}
-          </Text>
-        </>
-      )}
-    </TouchableOpacity>
+      <Animated.View
+        style={[
+          styles.button,
+          getPadding(),
+          {
+            backgroundColor: getBackgroundColor(),
+            borderColor: getBorderColor(),
+            transform: [{ scale: scaleAnim }],
+          },
+          variant === 'primary' ? SHADOWS.sm : {},
+          style,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator size="small" color={getTextColor()} />
+        ) : (
+          <>
+            {icon}
+            <Text
+              style={[
+                styles.text,
+                {
+                  color: getTextColor(),
+                  fontSize: size === 'sm' ? 12 : size === 'lg' ? 16 : 14,
+                  fontWeight: size === 'lg' ? '700' : '600',
+                },
+                icon ? { marginLeft: 8 } : {},
+                textStyle,
+              ]}
+            >
+              {title}
+            </Text>
+          </>
+        )}
+      </Animated.View>
+    </TouchableWithoutFeedback>
   );
 };
 

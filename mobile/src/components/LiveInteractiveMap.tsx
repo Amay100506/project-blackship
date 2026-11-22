@@ -169,6 +169,9 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             color: white;
             font-size: 14px;
           }
+          .leaflet-marker-icon {
+            transition: transform 0.65s cubic-bezier(0.25, 0.1, 0.25, 1.0);
+          }
           .driver-pin {
             display: flex;
             align-items: center;
@@ -180,7 +183,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
             border-radius: 50%;
             box-shadow: 0 6px 18px rgba(84, 38, 201, 0.4);
             font-size: 23px;
-            transition: transform 0.4s ease-out, box-shadow 0.3s ease;
+            transition: transform 0.6s cubic-bezier(0.25, 0.1, 0.25, 1.0), box-shadow 0.3s ease;
           }
           .driver-pin:after {
             content: '';
@@ -674,7 +677,7 @@ export const LiveInteractiveMap: React.FC<LiveInteractiveMapProps> = ({
                 if (spdEl) spdEl.innerText = Math.round(speed);
               }
               if (isFollowActive) {
-                map.panTo([lat, lon]);
+                map.panTo([lat, lon], { animate: true, duration: 0.8 });
               }
             };
           }

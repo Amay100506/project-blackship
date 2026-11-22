@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
   Platform,
   StatusBar,
   Image,
+  Animated,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
@@ -67,6 +68,27 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     detectedCityName,
     detectCurrentCityAndLocation,
   } = useRideStore();
+
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.5,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, []);
 
   React.useEffect(() => {
     // Automatically detect user's city and GPS location on launch
@@ -435,7 +457,12 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           />
 
           <View style={styles.liveIndicatorBadge}>
-            <View style={styles.liveGreenPulse} />
+            <Animated.View
+              style={[
+                styles.liveGreenPulse,
+                { transform: [{ scale: pulseAnim }] },
+              ]}
+            />
             <Text style={styles.liveIndicatorText}>
               {selectedCity.id === 'pan_india'
                 ? `Live Commuters across Pan-India • ${tripEtaMinutes} mins route`

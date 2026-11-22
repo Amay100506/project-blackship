@@ -10,6 +10,7 @@ import {
   Linking,
   Platform,
   StatusBar,
+  Animated,
 } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
@@ -78,6 +79,27 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
     bearing: 45,
     speed: 0,
   });
+
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.45,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, []);
 
   // Dynamic route coordinates calculation
   const routePoints = useMemo(() => {
@@ -451,7 +473,15 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
           <View style={[styles.floatingStatusBanner, { backgroundColor: 'rgba(255, 255, 255, 0.96)', borderColor: colors.cardBorder }]}>
             <View style={{ flex: 1, marginRight: 8 }}>
               <View style={styles.liveIndicatorRow}>
-                <View style={[styles.livePulseDot, { backgroundColor: gpsLocked ? '#26B887' : '#5426C9' }]} />
+                <Animated.View
+                  style={[
+                    styles.livePulseDot,
+                    {
+                      backgroundColor: gpsLocked ? '#26B887' : '#5426C9',
+                      transform: [{ scale: pulseAnim }],
+                    },
+                  ]}
+                />
                 <Text style={[styles.liveStatusText, { color: colors.primary }]}>
                   {trackingSource === 'device_gps'
                     ? gpsLocked
