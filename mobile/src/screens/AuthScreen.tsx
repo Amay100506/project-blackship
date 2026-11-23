@@ -102,7 +102,7 @@ export const AuthScreen = ({ navigation }: any) => {
           <Text style={[styles.brandTitle, { color: colors.primary }]}>White Ship</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             {step === 'profile'
-              ? 'Create your verified co-commuter profile'
+              ? 'Share Uber & Rapido with Co-Passengers'
               : `Enter 4-digit code sent to +91 ${phone}`}
           </Text>
         </View>
@@ -301,7 +301,7 @@ export const AuthScreen = ({ navigation }: any) => {
         )}
 
         <Text style={[styles.legalText, { color: colors.textSecondary }]}>
-          🔒 Your real identity and corporate details are verified to ensure safe, trustworthy ride-sharing on Uber & Rapido.
+          🔒 Connect with trusted co-commuters to share rides on Uber & Rapido.
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>

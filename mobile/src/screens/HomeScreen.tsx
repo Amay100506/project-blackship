@@ -369,9 +369,6 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                   ? 'Detecting City...'
                   : (detectedCityName || selectedCity.name || 'Pune')}
               </Text>
-              <View style={[styles.autoGpsBadge, { backgroundColor: '#E8FAF2' }]}>
-                <Text style={[styles.autoGpsBadgeText, { color: colors.success }]}>GPS</Text>
-              </View>
             </TouchableOpacity>
           </View>
         </View>
@@ -420,7 +417,6 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                     <Text style={[styles.womenBannerTitle, { color: colors.primary }]}>
                       Dedicated Women Section
                     </Text>
-                    <Badge label="100% Female Verified" variant="success" size="sm" />
                   </View>
                   <Text style={[styles.womenBannerSubtitle, { color: colors.textSecondary }]}>
                     All co-riders, leads and carpools on Uber & Rapido are matched exclusively with verified women commuters.

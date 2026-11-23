@@ -84,7 +84,6 @@ export const GroupManagementScreen = ({ navigation }: any) => {
         <Card style={[styles.membersCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
           <View style={styles.membersHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>CONFIRMED COMMUTERS</Text>
-            <Badge label="Full Pool" variant="success" size="sm" />
           </View>
 
           {MEMBERS.map((member) => (
@@ -105,7 +104,7 @@ export const GroupManagementScreen = ({ navigation }: any) => {
 
         {/* Start Journey Trigger */}
         <Button
-          title="Proceed to Live Ride Tracking"
+          title="Track Ride"
           variant="primary"
           size="lg"
           onPress={handleStartRide}

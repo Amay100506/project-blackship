@@ -377,8 +377,8 @@ export const FareIntelligenceScreen = ({ navigation }: any) => {
                     />
                     <Text style={[styles.sourceText, { color: colors.textSecondary }]} numberOfLines={1}>
                       {quote.is_verified_quote
-                        ? 'Verified Partner Quote'
-                        : 'Indicative City Rate-Card Estimate'}
+                        ? 'Direct App Fare'
+                        : 'City Rate-Card Estimate'}
                     </Text>
                   </View>
 

@@ -56,7 +56,6 @@ export const UserProfileScreen = ({ navigation }: any) => {
           </View>
           <View style={styles.nameRow}>
             <Text style={[styles.name, { color: colors.textPrimary }]}>{user.name}</Text>
-            {user.is_verified && <Text style={[styles.verifiedTick, { color: colors.success }]}> ✓</Text>}
           </View>
           <Text style={[styles.phone, { color: colors.textSecondary }]}>{user.phone}</Text>
           {user.email ? (
@@ -71,11 +70,6 @@ export const UserProfileScreen = ({ navigation }: any) => {
             <Text style={[styles.demographicsSub, { color: colors.textSecondary }]}>
               🎂 {user.age ? `${user.age} yrs` : '20s'} • {user.gender === 'female' ? 'Female' : user.gender === 'male' ? 'Male' : 'Commuter'}
             </Text>
-          </View>
-
-          <View style={styles.badgeRow}>
-            <Badge label="PHONE OTP VERIFIED" variant="success" />
-            <Badge label="IDENTITY VERIFIED" variant="primary" />
           </View>
         </Card>
 
@@ -127,7 +121,7 @@ export const UserProfileScreen = ({ navigation }: any) => {
         >
           <View style={styles.navRow}>
             <Text style={[styles.navLabel, { color: colors.textPrimary }]}>🛡️ Verification Center</Text>
-            <Badge label="TIER 3 (GOVT + CORP)" variant="success" />
+            <Text style={[styles.navArrow, { color: colors.textMuted }]}>›</Text>
           </View>
         </Card>
 

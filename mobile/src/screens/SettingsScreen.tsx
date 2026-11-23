@@ -75,8 +75,8 @@ export const SettingsScreen = ({ navigation }: any) => {
               <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>🌸 Dedicated Women Section</Text>
               <Text style={[styles.settingSub, { color: colors.textSecondary }]}>
                 {isWomenMode
-                  ? 'Pink Neon Theme & Verified Female Pools Active'
-                  : 'Disabled (Standard Commute Theme)'}
+                  ? 'Pink Neon Theme & Women-Only Mode'
+                  : 'Standard Theme'}
               </Text>
             </View>
             <Switch

@@ -467,9 +467,6 @@ export const SafetyCentreScreen = ({ navigation }: any) => {
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <Text style={[styles.contactName, { color: colors.textPrimary }]}>{c.name}</Text>
-                    {c.isAutoDetected ? (
-                      <Badge label="PHONE DETECTED" variant="primary" size="sm" />
-                    ) : null}
                   </View>
                   <Text style={[styles.contactPhone, { color: colors.textSecondary }]}>
                     {c.phone} • {c.relation}

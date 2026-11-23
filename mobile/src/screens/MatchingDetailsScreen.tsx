@@ -120,13 +120,8 @@ export const MatchingDetailsScreen = ({ navigation, route }: any) => {
       <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
       <Header
         title="Ride Details"
-        subtitle={`${selectedCity.name} Commuter Match`}
+        subtitle={`${selectedCity.name} Commute Corridor`}
         onBack={() => navigation.goBack()}
-        rightAction={
-          <View style={[styles.verifiedPill, { backgroundColor: colors.successLight }]}>
-            <Text style={[styles.verifiedPillText, { color: colors.success }]}>✓ Verified</Text>
-          </View>
-        }
       />
 
       <ScrollView
@@ -168,7 +163,6 @@ export const MatchingDetailsScreen = ({ navigation, route }: any) => {
                 <Text style={[styles.profileName, { color: colors.textPrimary }]}>
                   {rideInfo.userName}
                 </Text>
-                <Badge label="ID Verified" variant="success" size="sm" />
               </View>
               <Text style={[styles.profileMeta, { color: colors.textSecondary }]}>
                 ★ {rideInfo.userRating.toFixed(2)} (142 shared rides)
@@ -288,15 +282,6 @@ export const MatchingDetailsScreen = ({ navigation, route }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  verifiedPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.full,
-  },
-  verifiedPillText: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   scrollContent: {
     padding: SPACING.lg,

@@ -299,14 +299,9 @@ export const SearchResultsScreen = ({ navigation, route }: any) => {
                       <Text style={[styles.userName, { color: colors.textPrimary }]}>
                         {ride.userName}
                       </Text>
-                      {ride.isLiveCloud ? (
-                        <Badge label="🟢 LIVE CLOUD" variant="primary" size="sm" />
-                      ) : (
-                        <Badge label="Verified" variant="success" size="sm" />
-                      )}
                     </View>
                     <Text style={[styles.userOrg, { color: colors.textSecondary }]}>
-                      ★ {ride.userRating.toFixed(2)} • {ride.userOrg}
+                      ★ {ride.userRating.toFixed(2)} • {ride.userOrg.replace(/🌸 Verified Woman Commuter •\s*/g, '').replace(/Verified /g, '')}
                     </Text>
                   </View>
                 </View>

@@ -52,7 +52,7 @@ export const CommunitiesScreen = ({ navigation }: any) => {
             <Text style={styles.commDesc}>{c.description}</Text>
 
             <View style={styles.cardFooter}>
-              <Text style={styles.trustTag}>🔒 Verified Badge Required</Text>
+              <Text style={styles.trustTag}>Commute Circle</Text>
               <Button title="Join Circle" size="sm" onPress={() => handleJoin(c)} />
             </View>
           </Card>

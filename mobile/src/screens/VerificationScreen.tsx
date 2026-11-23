@@ -7,81 +7,66 @@ import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 
 export const VerificationScreen = ({ navigation }: any) => {
-  const [aadhaarVerified, setAadhaarVerified] = useState(true);
-  const [corporateVerified, setCorporateVerified] = useState(true);
-
   return (
     <View style={styles.container}>
       <Header
-        title="Trust & Verification"
-        subtitle="Multi-Tier Passenger Identity"
+        title="Profile & Security"
+        subtitle="Account Credentials & Trust"
         onBack={() => navigation.goBack()}
       />
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.introBox}>
-          <Text style={styles.introTitle}>Tiered Trust Verification</Text>
+          <Text style={styles.introTitle}>Account Security</Text>
           <Text style={styles.introText}>
-            Black Ship never assigns an "Identity Verified" badge simply for phone OTP. We verify government documents and corporate domains to ensure safe urban commuting.
+            White Ship connects your work email and identity to ensure trustworthy shared commuting on Uber & Rapido.
           </Text>
         </View>
 
-        {/* Tier 1: Phone */}
+        {/* 1: Phone */}
         <Card>
           <View style={styles.tierHeader}>
             <View style={styles.tierInfo}>
-              <Text style={styles.tierTitle}>Tier 1: Mobile OTP</Text>
-              <Text style={styles.tierDesc}>+91 98200 11001 • Verified</Text>
+              <Text style={styles.tierTitle}>Mobile Number</Text>
+              <Text style={styles.tierDesc}>Connected via SMS security code</Text>
             </View>
-            <Badge label="VERIFIED" variant="success" />
+            <Text style={{ color: COLORS.success, fontWeight: '700', fontSize: 13 }}>✓ Active</Text>
           </View>
         </Card>
 
-        {/* Tier 2: Government ID */}
-        <Card variant={aadhaarVerified ? 'highlight' : 'default'}>
-          <View style={styles.tierHeader}>
-            <View style={styles.tierInfo}>
-              <Text style={styles.tierTitle}>Tier 2: Government ID Verification</Text>
-              <Text style={styles.tierDesc}>Aadhaar / Driving License OCR check</Text>
-            </View>
-            <Badge
-              label={aadhaarVerified ? 'IDENTITY VERIFIED' : 'PENDING'}
-              variant={aadhaarVerified ? 'success' : 'warning'}
-            />
-          </View>
-          <Text style={styles.tierDetail}>
-            ✓ DigiLocker / Aadhaar verification completed on 15 Oct 2026.
-          </Text>
-        </Card>
-
-        {/* Tier 3: Corporate / University Trust */}
+        {/* 2: Identity */}
         <Card>
           <View style={styles.tierHeader}>
             <View style={styles.tierInfo}>
-              <Text style={styles.tierTitle}>Tier 3: Corporate Trust Circle</Text>
-              <Text style={styles.tierDesc}>Workplace domain: rahul.sharma@tcs.com</Text>
+              <Text style={styles.tierTitle}>Identity Document</Text>
+              <Text style={styles.tierDesc}>DigiLocker / Government ID check</Text>
             </View>
-            <Badge
-              label={corporateVerified ? 'TCS VERIFIED' : 'NOT LINKED'}
-              variant={corporateVerified ? 'primary' : 'neutral'}
-            />
+            <Text style={{ color: COLORS.success, fontWeight: '700', fontSize: 13 }}>✓ Connected</Text>
           </View>
-          <Text style={styles.tierDetail}>
-            ✓ Eligible for Hinjewadi IT Park verified-only commuter pools.
-          </Text>
+        </Card>
+
+        {/* 3: Workplace Domain */}
+        <Card>
+          <View style={styles.tierHeader}>
+            <View style={styles.tierInfo}>
+              <Text style={styles.tierTitle}>Workplace Community</Text>
+              <Text style={styles.tierDesc}>Corporate email domain confirmed</Text>
+            </View>
+            <Text style={{ color: COLORS.primary, fontWeight: '700', fontSize: 13 }}>✓ Linked</Text>
+          </View>
         </Card>
 
         {/* Safety standards info */}
         <Card style={styles.ruleCard}>
-          <Text style={styles.ruleTitle}>Our Passenger Safety Pledge</Text>
+          <Text style={styles.ruleTitle}>Commuter Safety Pledge</Text>
           <Text style={styles.ruleText}>
-            • Zero-tolerance policy for harassment or fraudulent coordinates.
+            • Zero-tolerance policy for harassment or reckless behaviour.
           </Text>
           <Text style={styles.ruleText}>
-            • High-reputation co-riders (4.8+ rating) are prioritized in matching.
+            • 24/7 Safety operations and direct 112 emergency dispatch.
           </Text>
           <Text style={styles.ruleText}>
-            • Real-time trip status shared with emergency contacts on departure.
+            • Real-time trip sharing with family and friends.
           </Text>
         </Card>
       </ScrollView>

@@ -683,12 +683,11 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
             <View style={styles.driverInfo}>
               <View style={styles.driverNameBadge}>
                 <Text style={[styles.driverName, { color: colors.textPrimary }]}>
-                  {activeDriver?.name || 'Assigned Lead Commuter'}
+                  {activeDriver?.name || 'Lead Commuter'}
                 </Text>
-                <Badge label="Verified Co-Rider" variant="success" size="sm" />
               </View>
               <Text style={[styles.driverRating, { color: colors.textSecondary }]}>
-                ★ {activeDriver?.rating.toFixed(2) || '4.96'} • {activeDriver?.companyAffiliation || 'Corporate Verified'}
+                ★ {activeDriver?.rating.toFixed(2) || '4.96'} • {activeDriver?.companyAffiliation?.replace(/Verified /g, '') || 'Co-Commuter'}
               </Text>
               <Text style={[styles.plateNumber, { color: colors.primary }]}>
                 Uber/Rapido Booking Lead • Splitting fare equally

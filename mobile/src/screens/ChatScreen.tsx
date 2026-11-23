@@ -158,30 +158,21 @@ export const ChatScreen = ({ navigation }: any) => {
     >
       <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
       <Header
-        title={isGroupClosed ? 'Ride Group (Closed)' : 'Ride Group (Active)'}
+        title="Ride Chat"
         subtitle={
           isGroupClosed
-            ? 'Temporary group automatically closed'
+            ? 'Chat closed'
             : activeDriver?.name
               ? `${activeDriver.name} & Co-riders`
-              : 'Temporary Commute Coordination'
+              : 'Trip Coordination'
         }
         onBack={() => navigation.goBack()}
         rightAction={
-          <View style={styles.headerRightRow}>
-            {isGroupClosed ? (
-              <View style={[styles.closedPill, { backgroundColor: '#FEE2E2', borderColor: '#EF4444' }]}>
-                <Text style={styles.closedPillText}>🔒 CLOSED</Text>
-              </View>
-            ) : (
-              <View style={[styles.ephemeralPill, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
-                <Text style={styles.ephemeralPillText}>⏱️ TEMPORARY</Text>
-              </View>
-            )}
-            <View style={[styles.firebasePill, { backgroundColor: '#FFF4E5', borderColor: '#FF9800' }]}>
-              <Text style={styles.firebasePillText}>🔥 Firebase</Text>
+          isGroupClosed ? (
+            <View style={[styles.closedPill, { backgroundColor: '#FEE2E2', borderColor: '#EF4444' }]}>
+              <Text style={styles.closedPillText}>Closed</Text>
             </View>
-          </View>
+          ) : null
         }
       />
 
@@ -361,17 +352,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     color: '#DC2626',
-  },
-  firebasePill: {
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-  },
-  firebasePillText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#D97706',
   },
   temporaryBanner: {
     flexDirection: 'row',
