@@ -8,6 +8,7 @@ import { Button } from '../components/Button';
 import { LiveInteractiveMap } from '../components/LiveInteractiveMap';
 import { useRideStore } from '../store/useRideStore';
 import { generateRoutePoints } from '../services/indiaLocationService';
+import { sendRideJoinRequestToCloud } from '../services/firebase';
 
 export const MatchingDetailsScreen = ({ navigation, route }: any) => {
   const { colors, isDark } = useTheme();
@@ -15,10 +16,15 @@ export const MatchingDetailsScreen = ({ navigation, route }: any) => {
     selectedCity,
     pickupLocation,
     dropoffLocation,
-    confirmBooking,
+    currentUser,
+    confirmSharedRideBooking,
   } = useRideStore();
 
   const [loading, setLoading] = useState(false);
+
+  const isLiveCloud = route?.params?.isLiveCloud;
+  const hostUserId = route?.params?.hostUserId;
+  const rideId = route?.params?.rideId || `ride_${Date.now()}`;
 
   const rideInfo = {
     userName: route?.params?.userName || 'Corporate Commuter',
@@ -40,14 +46,65 @@ export const MatchingDetailsScreen = ({ navigation, route }: any) => {
     );
   }, [pickupLocation, dropoffLocation]);
 
-  const handleRequestToJoin = () => {
+  const handleRequestToJoin = async () => {
     setLoading(true);
-    setTimeout(() => {
-      confirmBooking('carpool', rideInfo.sharedFareInr);
+    const tripId = `trip_${rideId}`;
+
+    if (isLiveCloud && hostUserId) {
+      // 1. Send live join request to host via Firebase Firestore
+      const reqId = `join_${Date.now()}`;
+      await sendRideJoinRequestToCloud({
+        id: reqId,
+        rideId,
+        hostUserId,
+        hostName: rideInfo.userName,
+        passengerUserId: currentUser?.id || `user_${Date.now()}`,
+        passengerName: currentUser?.name || 'Verified Commuter',
+        passengerPhone: currentUser?.phone || '+91 98220 14567',
+        passengerGender: currentUser?.gender || 'prefer_not_to_say',
+        passengerRating: currentUser?.avg_rating || 4.96,
+        pickupAddress: rideInfo.pickupAddress,
+        destinationAddress: rideInfo.destinationAddress,
+        seatsRequested: 1,
+        sharedFareInr: rideInfo.sharedFareInr,
+        tripId,
+        status: 'pending',
+      });
+
       setLoading(false);
       Alert.alert(
-        'Ride Confirmed!',
-        `Your request to join ${rideInfo.userName}'s commute was accepted! Your 4-digit ride PIN has been generated.`,
+        '📨 Join Request Sent to Host!',
+        `Your request has been sent to ${rideInfo.userName} in real time.\n\nOnce approved by the host, your shared Uber/Rapido trip and temporary coordination chat will activate.`,
+        [
+          {
+            text: 'Proceed to Live Trip',
+            onPress: () => {
+              confirmSharedRideBooking({
+                tripId,
+                hostName: rideInfo.userName,
+                hostPhone: '+91 98220 14567',
+                vehicleModel: rideInfo.vehicleModel,
+                fare: rideInfo.sharedFareInr,
+              });
+              navigation.navigate('ActiveJourney');
+            },
+          },
+        ]
+      );
+    } else {
+      // Direct sample ride
+      setLoading(false);
+      confirmSharedRideBooking({
+        tripId,
+        hostName: rideInfo.userName,
+        hostPhone: '+91 98220 14567',
+        vehicleModel: rideInfo.vehicleModel,
+        fare: rideInfo.sharedFareInr,
+      });
+
+      Alert.alert(
+        '🚗 Uber / Rapido Share Confirmed!',
+        `You are sharing this ride with ${rideInfo.userName}.\n\nNote: The primary booking runs on Uber/Rapido. No separate 4-digit PIN is needed—simply meet at the pickup point and share the journey!`,
         [
           {
             text: 'Track Live Ride',
@@ -55,7 +112,7 @@ export const MatchingDetailsScreen = ({ navigation, route }: any) => {
           },
         ]
       );
-    }, 600);
+    }
   };
 
   return (

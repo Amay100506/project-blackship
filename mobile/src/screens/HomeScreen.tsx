@@ -22,7 +22,11 @@ import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 import { useRideStore } from '../store/useRideStore';
-import { publishRideRequestToCloud } from '../services/firebase';
+import {
+  publishRideRequestToCloud,
+  subscribeToIncomingJoinRequests,
+  respondToJoinRequestInCloud,
+} from '../services/firebase';
 import {
   SUPPORTED_INDIAN_CITIES,
   CityOption,
@@ -94,6 +98,38 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     // Automatically detect user's city and GPS location on launch
     detectCurrentCityAndLocation();
   }, []);
+
+  // Listen for real-time incoming join requests if current user is hosting an Uber/Rapido share
+  React.useEffect(() => {
+    if (!currentUser?.id) return;
+    const unsub = subscribeToIncomingJoinRequests(currentUser.id, (incoming) => {
+      if (incoming && incoming.length > 0) {
+        const req = incoming[0];
+        Alert.alert(
+          '🔔 New Co-Rider Join Request!',
+          `${req.passengerName} (★ ${req.passengerRating}) wants to join your Uber share!\n\nPickup: ${req.pickupAddress}\nDrop: ${req.destinationAddress}\nSplit Fare: ₹${req.sharedFareInr}`,
+          [
+            {
+              text: '❌ Decline',
+              style: 'cancel',
+              onPress: () => respondToJoinRequestInCloud(req.id, req.rideId, 'declined', 0),
+            },
+            {
+              text: '✅ Accept Co-Passenger',
+              onPress: async () => {
+                await respondToJoinRequestInCloud(req.id, req.rideId, 'accepted', req.seatsRequested || 1);
+                Alert.alert(
+                  'Co-Passenger Accepted!',
+                  `${req.passengerName} has been added to your Uber share corridor. You can coordinate pickup in the temporary group chat.`
+                );
+              },
+            },
+          ]
+        );
+      }
+    });
+    return () => unsub();
+  }, [currentUser?.id]);
 
   const [activeMode, setActiveMode] = useState<'find' | 'offer'>('find');
   const [selectedVehicle, setSelectedVehicle] = useState<'bike' | 'auto' | 'car' | 'cab'>('car');

@@ -92,6 +92,13 @@ interface RideState {
   setDropoffLocation: (loc: LocationItem | null) => void;
   setSelectedVehicleTier: (tier: string) => void;
   confirmBooking: (tierId: string, fare: number) => void;
+  confirmSharedRideBooking: (ride: {
+    tripId: string;
+    hostName: string;
+    hostPhone?: string;
+    vehicleModel?: string;
+    fare: number;
+  }) => void;
   startTrip: () => void;
   completeTrip: () => void;
   resetRideBooking: () => void;
@@ -521,6 +528,77 @@ export const useRideStore = create<RideState>((set, get) => ({
         speedKmh: 0,
       },
     }).catch(() => null);
+  },
+
+  confirmSharedRideBooking: (ride: {
+    tripId: string;
+    hostName: string;
+    hostPhone?: string;
+    vehicleModel?: string;
+    fare: number;
+  }) => {
+    const pickup = get().pickupLocation;
+    const user = get().currentUser;
+    const driverInfo: ActiveDriverInfo = {
+      name: ride.hostName || 'Verified Co-Commuter',
+      avatar: '👩‍💼',
+      rating: 4.96,
+      vehicleModel: ride.vehicleModel || 'White Dzire (Uber)',
+      plateNumber: 'Uber / Rapido Shared Ride',
+      companyAffiliation: 'Uber & Rapido Shared Commute',
+      phone: ride.hostPhone || '+91 98220 14567',
+      startOtp: 'UBER',
+      currentLat: pickup.latitude - 0.003,
+      currentLng: pickup.longitude - 0.002,
+    };
+
+    set({
+      currentTripId: ride.tripId,
+      rideStatus: 'driver_assigned',
+      activeDriver: driverInfo,
+      activeGroup: {
+        id: ride.tripId,
+        name: `${ride.hostName}'s Uber Share`,
+        status: 'active',
+      } as any,
+    });
+
+    syncRealtimeTrip({
+      tripId: ride.tripId,
+      riderId: user?.id || 'rider_' + Date.now(),
+      riderName: user?.name || 'Rider',
+      riderPhone: user?.phone || '+91 98200 11001',
+      pickup: {
+        name: pickup.name,
+        address: pickup.address,
+        latitude: pickup.latitude,
+        longitude: pickup.longitude,
+      },
+      dropoff: {
+        name: get().dropoffLocation?.name || 'Dropoff Point',
+        address: get().dropoffLocation?.address || '',
+        latitude: get().dropoffLocation?.latitude || pickup.latitude + 0.05,
+        longitude: get().dropoffLocation?.longitude || pickup.longitude + 0.05,
+      },
+      status: 'driver_assigned',
+      tierId: 'shared_uber',
+      fareInr: ride.fare,
+      otp: 'UBER',
+      distanceKm: get().tripDistanceKm,
+      etaMinutes: get().tripEtaMinutes,
+      driver: {
+        name: driverInfo.name,
+        avatar: driverInfo.avatar,
+        rating: driverInfo.rating,
+        vehicleModel: driverInfo.vehicleModel,
+        plateNumber: driverInfo.plateNumber,
+        phone: driverInfo.phone,
+        currentLat: driverInfo.currentLat,
+        currentLng: driverInfo.currentLng,
+        bearing: 0,
+        speedKmh: 0,
+      },
+    } as any).catch(() => null);
   },
 
   startTrip: () => {

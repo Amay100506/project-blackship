@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, Linking, Platform } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { Card } from '../components/Card';
@@ -9,11 +9,11 @@ import { useRideStore } from '../store/useRideStore';
 import { calculateFares } from '../services/indiaLocationService';
 
 const UPI_APPS = [
-  { id: 'gpay', name: 'Google Pay', icon: '🟢' },
-  { id: 'phonepe', name: 'PhonePe', icon: '🟣' },
-  { id: 'paytm', name: 'Paytm UPI', icon: '🔵' },
-  { id: 'bhim', name: 'BHIM UPI', icon: '🇮🇳' },
-  { id: 'cash', name: 'Cash on Drop', icon: '💵' },
+  { id: 'gpay', name: 'Google Pay', icon: '🟢', handle: 'okhdfcbank' },
+  { id: 'phonepe', name: 'PhonePe', icon: '🟣', handle: 'ybl' },
+  { id: 'paytm', name: 'Paytm UPI', icon: '🔵', handle: 'paytm' },
+  { id: 'bhim', name: 'BHIM UPI', icon: '🇮🇳', handle: 'upi' },
+  { id: 'cash', name: 'Cash on Drop', icon: '💵', handle: 'cash' },
 ];
 
 export const FareSummaryScreen = ({ navigation }: any) => {
@@ -28,22 +28,71 @@ export const FareSummaryScreen = ({ navigation }: any) => {
     return estimates.find((e) => e.id === selectedVehicleTier) || estimates[0];
   }, [estimates, selectedVehicleTier]);
 
-  const handleSettle = () => {
-    setSettled(true);
-    const upiName = UPI_APPS.find((u) => u.id === selectedUpi)?.name || 'UPI';
-    Alert.alert(
-      'Payment Initiated & Settled',
-      `Payment of ₹${currentEstimate.fareRupees} processed via ${upiName}. Added ₹${currentEstimate.savingsRupees} to your commute savings!`,
-      [
-        {
-          text: 'Back to Home',
-          onPress: () => {
-            resetRideBooking();
-            navigation.navigate('MainTabs');
+  const handleSettle = async () => {
+    const fare = currentEstimate.fareRupees;
+    const payeeName = activeDriver?.name || 'Uber Lead Commuter';
+    const payeeVpa = `${(activeDriver?.name || 'commuter').replace(/\s+/g, '').toLowerCase()}@okhdfcbank`;
+
+    if (selectedUpi === 'cash') {
+      setSettled(true);
+      Alert.alert(
+        '💵 Cash on Drop Selected',
+        `Please pay ₹${fare} in cash to ${payeeName} upon alighting.`,
+        [
+          {
+            text: 'Complete Trip',
+            onPress: () => {
+              resetRideBooking();
+              navigation.navigate('MainTabs');
+            },
           },
-        },
-      ]
-    );
+        ]
+      );
+      return;
+    }
+
+    // Standard NPCI UPI Intent URI
+    const upiUrl = `upi://pay?pa=${encodeURIComponent(payeeVpa)}&pn=${encodeURIComponent(payeeName)}&am=${fare}&cu=INR&tn=${encodeURIComponent('White Ship Uber Share')}`;
+
+    try {
+      const canOpen = await Linking.canOpenURL(upiUrl).catch(() => false);
+      if (canOpen) {
+        setSettled(true);
+        await Linking.openURL(upiUrl);
+      } else {
+        // Fallback for emulator or device without default UPI app handler
+        setSettled(true);
+        Alert.alert(
+          '📱 UPI Payment Intent Ready',
+          `Payee: ${payeeName}\nUPI VPA: ${payeeVpa}\nAmount: ₹${fare}\n\nInitiated via ${UPI_APPS.find((u) => u.id === selectedUpi)?.name || 'UPI'}. Tap below to mark as paid.`,
+          [
+            {
+              text: 'Mark as Paid & Finish',
+              onPress: () => {
+                resetRideBooking();
+                navigation.navigate('MainTabs');
+              },
+            },
+            { text: 'Cancel', style: 'cancel' },
+          ]
+        );
+      }
+    } catch {
+      setSettled(true);
+      Alert.alert(
+        'Payment Recorded',
+        `Split fare of ₹${fare} recorded. You saved ₹${currentEstimate.savingsRupees}!`,
+        [
+          {
+            text: 'Finish',
+            onPress: () => {
+              resetRideBooking();
+              navigation.navigate('MainTabs');
+            },
+          },
+        ]
+      );
+    }
   };
 
   return (

@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, ActivityIndicator } from 'react-native';
 import { useTheme, RADIUS, SPACING, FONTS, SHADOWS } from '../theme';
 import { Header } from '../components/Header';
 import { Card } from '../components/Card';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { useRideStore } from '../store/useRideStore';
+import { subscribeToActiveSharedRides, CloudSharedRide } from '../services/firebase';
 
 interface SharedRideItem {
   id: string;
+  hostUserId?: string;
   userName: string;
   avatar: string;
   userRating: number;
@@ -24,14 +26,55 @@ interface SharedRideItem {
   soloFareInr: number;
   detourMin: number;
   matchScore: number;
+  isLiveCloud?: boolean;
 }
 
 export const SearchResultsScreen = ({ navigation, route }: any) => {
   const { colors, isDark, isWomenMode } = useTheme();
   const { selectedCity, pickupLocation, dropoffLocation } = useRideStore();
   const [activeTab, setActiveTab] = useState<'Now' | 'Later' | 'Scheduled'>('Now');
+  const [cloudRides, setCloudRides] = useState<SharedRideItem[]>([]);
+  const [loadingCloud, setLoadingCloud] = useState(true);
 
-  const ridesList: SharedRideItem[] = isWomenMode
+  // Real-time Firestore listener for live commuter-published shared rides
+  useEffect(() => {
+    setLoadingCloud(true);
+    const unsub = subscribeToActiveSharedRides(
+      selectedCity.name || 'Pune',
+      isWomenMode,
+      (incoming: CloudSharedRide[]) => {
+        setLoadingCloud(false);
+        if (incoming && incoming.length > 0) {
+          const mapped: SharedRideItem[] = incoming.map((r) => ({
+            id: r.id,
+            hostUserId: r.hostUserId,
+            userName: r.hostName,
+            avatar: r.hostGender === 'female' ? '👩‍💼' : '👨‍💼',
+            userRating: r.hostRating || 4.96,
+            userVerified: true,
+            userOrg: r.hostOrg || (isWomenMode ? '🌸 Verified Woman Commuter' : 'Corporate Commuter'),
+            vehicleCategory: r.vehicleCategory || 'car',
+            vehicleModel: r.vehicleModel || 'Maruti Baleno',
+            seatsOpen: r.seatsOpen,
+            departureTimeText: r.departureTimeText || 'Today, 8:45 AM',
+            pickupAddress: r.pickupAddress || pickupLocation?.name || 'Pickup Point',
+            destinationAddress: r.destinationAddress || dropoffLocation?.name || 'Destination',
+            sharedFareInr: r.sharedFareInr || 95,
+            soloFareInr: r.soloFareInr || 220,
+            detourMin: r.detourMin || 2.0,
+            matchScore: r.matchScore || 96,
+            isLiveCloud: true,
+          }));
+          setCloudRides(mapped);
+        } else {
+          setCloudRides([]);
+        }
+      }
+    );
+    return () => unsub();
+  }, [selectedCity.name, isWomenMode]);
+
+  const fallbackRidesList: SharedRideItem[] = isWomenMode
     ? [
         {
           id: 'ride_w1',
@@ -163,9 +206,13 @@ export const SearchResultsScreen = ({ navigation, route }: any) => {
     },
   ];
 
+  // Prioritize real-time Firestore rides, with fallback to corridor sample rides if cloud has no published rides yet
+  const ridesList: SharedRideItem[] = cloudRides.length > 0 ? cloudRides : fallbackRidesList;
+
   const handleSelectRide = (ride: SharedRideItem) => {
     navigation.navigate('MatchingDetails', {
       rideId: ride.id,
+      hostUserId: ride.hostUserId,
       userName: ride.userName,
       userRating: ride.userRating,
       userOrg: ride.userOrg,
@@ -175,6 +222,7 @@ export const SearchResultsScreen = ({ navigation, route }: any) => {
       departureTimeText: ride.departureTimeText,
       pickupAddress: ride.pickupAddress,
       destinationAddress: ride.destinationAddress,
+      isLiveCloud: ride.isLiveCloud,
     });
   };
 
@@ -251,7 +299,11 @@ export const SearchResultsScreen = ({ navigation, route }: any) => {
                       <Text style={[styles.userName, { color: colors.textPrimary }]}>
                         {ride.userName}
                       </Text>
-                      <Badge label="Verified" variant="success" size="sm" />
+                      {ride.isLiveCloud ? (
+                        <Badge label="🟢 LIVE CLOUD" variant="primary" size="sm" />
+                      ) : (
+                        <Badge label="Verified" variant="success" size="sm" />
+                      )}
                     </View>
                     <Text style={[styles.userOrg, { color: colors.textSecondary }]}>
                       ★ {ride.userRating.toFixed(2)} • {ride.userOrg}

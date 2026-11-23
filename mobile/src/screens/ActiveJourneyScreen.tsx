@@ -22,7 +22,11 @@ import { useRideStore } from '../store/useRideStore';
 import { generateRoutePoints, calculateDistanceKm, calculateEtaMinutes } from '../services/indiaLocationService';
 import { realtimeService } from '../services/realtimeService';
 import { deviceLocationService, DeviceLocationData } from '../services/deviceLocationService';
-import { streamDriverTelemetryToFirestore, streamLiveLocationToFirestore } from '../services/firebase';
+import {
+  streamDriverTelemetryToFirestore,
+  streamLiveLocationToFirestore,
+  subscribeToRealtimeTrip,
+} from '../services/firebase';
 
 export const ActiveJourneyScreen = ({ navigation }: any) => {
   const { colors, isDark } = useTheme();
@@ -253,11 +257,33 @@ export const ActiveJourneyScreen = ({ navigation }: any) => {
       }
     });
 
+    // 3. Real-time Cloud Firestore Trip & Vehicle Telemetry for Co-Passengers
+    let unsubFirestoreTrip = () => {};
+    if (currentTripId) {
+      unsubFirestoreTrip = subscribeToRealtimeTrip(currentTripId, (cloudTrip) => {
+        if (cloudTrip?.driver?.currentLat && cloudTrip?.driver?.currentLng) {
+          // If viewing as passenger or in simulation, sync driver vehicle marker from Firestore
+          if (trackingSource === 'simulation' || !gpsLocked) {
+            setDriverCoord({
+              latitude: cloudTrip.driver.currentLat,
+              longitude: cloudTrip.driver.currentLng,
+              bearing: cloudTrip.driver.bearing || 0,
+              speed: cloudTrip.driver.speedKmh || 38,
+            });
+            if (cloudTrip.driver.speedKmh !== undefined) {
+              setLiveSpeed(cloudTrip.driver.speedKmh);
+            }
+          }
+        }
+      });
+    }
+
     return () => {
       if (stopDeviceGps) stopDeviceGps();
       deviceLocationService.stopLiveTracking();
       realtimeService.stopSimulation();
       unsubTelemetry();
+      unsubFirestoreTrip();
     };
   }, [trackingSource, routePoints, dropoffLocation, tripDistanceKm]);
 

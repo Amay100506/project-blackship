@@ -420,6 +420,230 @@ export interface CloudRideRequest {
   createdAt?: any;
 }
 
+export interface CloudSharedRide {
+  id: string;
+  hostUserId: string;
+  hostName: string;
+  hostPhone: string;
+  hostGender: string;
+  hostRating: number;
+  hostOrg: string;
+  city: string;
+  pickupAddress: string;
+  pickupLat: number;
+  pickupLng: number;
+  destinationAddress: string;
+  destinationLat: number;
+  destinationLng: number;
+  vehicleCategory: 'car' | 'cab' | 'auto' | 'bike';
+  vehicleModel: string;
+  seatsOpen: number;
+  totalSeats: number;
+  departureTimeText: string;
+  notes?: string;
+  sharedFareInr: number;
+  soloFareInr: number;
+  detourMin: number;
+  matchScore: number;
+  status: 'open' | 'booked' | 'in_progress' | 'completed' | 'cancelled';
+  tripId?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface CloudJoinRequest {
+  id: string;
+  rideId: string;
+  hostUserId: string;
+  hostName: string;
+  passengerUserId: string;
+  passengerName: string;
+  passengerPhone: string;
+  passengerGender: string;
+  passengerRating: number;
+  pickupAddress: string;
+  destinationAddress: string;
+  seatsRequested: number;
+  sharedFareInr: number;
+  status: 'pending' | 'accepted' | 'declined';
+  tripId: string;
+  createdAt?: any;
+  respondedAt?: any;
+}
+
+export async function publishSharedRideToCloud(ride: CloudSharedRide): Promise<boolean> {
+  try {
+    const rideRef = doc(db, 'shared_rides', ride.id);
+    await setDoc(rideRef, {
+      ...ride,
+      status: 'open',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  } catch (err) {
+    console.warn('[Firebase Firestore] Error publishing shared ride:', err);
+    return false;
+  }
+}
+
+export function subscribeToActiveSharedRides(
+  city: string,
+  isWomenOnly: boolean,
+  onRidesUpdated: (rides: CloudSharedRide[]) => void
+): Unsubscribe {
+  try {
+    const colRef = collection(db, 'shared_rides');
+    const q = query(
+      colRef,
+      where('status', '==', 'open'),
+      limit(50)
+    );
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const list: CloudSharedRide[] = [];
+        snapshot.forEach((d) => {
+          const data = d.data() as CloudSharedRide;
+          // Filter by city if matching (case-insensitive) or universal
+          const cityMatches =
+            !city ||
+            !data.city ||
+            data.city.toLowerCase() === city.toLowerCase() ||
+            city.toLowerCase().includes(data.city.toLowerCase());
+
+          // Filter for Women-Only corridor
+          const genderMatches = !isWomenOnly || data.hostGender === 'female';
+
+          if (cityMatches && genderMatches) {
+            list.push({ ...data, id: d.id });
+          }
+        });
+        onRidesUpdated(list);
+      },
+      (err) => {
+        console.warn('[Firebase Firestore] Error listening to shared rides:', err);
+      }
+    );
+  } catch (err) {
+    console.warn('[Firebase Firestore] Failed to subscribe to shared rides:', err);
+    return () => {};
+  }
+}
+
+/**
+ * Passenger sends a request to join an Uber/Rapido share.
+ */
+export async function sendRideJoinRequestToCloud(req: CloudJoinRequest): Promise<boolean> {
+  try {
+    const reqRef = doc(db, 'ride_join_requests', req.id);
+    await setDoc(reqRef, {
+      ...req,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+    });
+    return true;
+  } catch (err) {
+    console.warn('[Firebase Firestore] Error sending join request:', err);
+    return false;
+  }
+}
+
+/**
+ * Ride Host listens for real-time incoming join requests for their Uber share.
+ */
+export function subscribeToIncomingJoinRequests(
+  hostUserId: string,
+  onRequestsUpdated: (requests: CloudJoinRequest[]) => void
+): Unsubscribe {
+  if (!hostUserId) return () => {};
+  try {
+    const colRef = collection(db, 'ride_join_requests');
+    const q = query(
+      colRef,
+      where('hostUserId', '==', hostUserId),
+      where('status', '==', 'pending'),
+      limit(10)
+    );
+    return onSnapshot(q, (snapshot) => {
+      const list: CloudJoinRequest[] = [];
+      snapshot.forEach((d) => {
+        list.push({ ...(d.data() as CloudJoinRequest), id: d.id });
+      });
+      onRequestsUpdated(list);
+    });
+  } catch (err) {
+    console.warn('[Firebase Firestore] Failed to subscribe to incoming join requests:', err);
+    return () => {};
+  }
+}
+
+/**
+ * Passenger listens for Host's accept/decline decision.
+ */
+export function subscribeToJoinRequestStatus(
+  requestId: string,
+  onDecision: (req: CloudJoinRequest) => void
+): Unsubscribe {
+  if (!requestId) return () => {};
+  try {
+    const reqRef = doc(db, 'ride_join_requests', requestId);
+    return onSnapshot(reqRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() as CloudJoinRequest;
+        onDecision({ ...data, id: snap.id });
+      }
+    });
+  } catch (err) {
+    console.warn('[Firebase Firestore] Failed to subscribe to request status:', err);
+    return () => {};
+  }
+}
+
+/**
+ * Ride Host responds (Accept / Decline) to a join request.
+ */
+export async function respondToJoinRequestInCloud(
+  requestId: string,
+  rideId: string,
+  decision: 'accepted' | 'declined',
+  seatsRequested = 1
+): Promise<boolean> {
+  try {
+    const reqRef = doc(db, 'ride_join_requests', requestId);
+    await setDoc(
+      reqRef,
+      {
+        status: decision,
+        respondedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    if (decision === 'accepted' && rideId) {
+      const rideRef = doc(db, 'shared_rides', rideId);
+      const rideSnap = await getDoc(rideRef);
+      if (rideSnap.exists()) {
+        const currentSeats = rideSnap.data()?.seatsOpen || 1;
+        const remaining = Math.max(0, currentSeats - seatsRequested);
+        await setDoc(
+          rideRef,
+          {
+            seatsOpen: remaining,
+            status: remaining <= 0 ? 'booked' : 'open',
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+    }
+    return true;
+  } catch (err) {
+    console.warn('[Firebase Firestore] Error responding to join request:', err);
+    return false;
+  }
+}
+
 export async function publishRideRequestToCloud(req: CloudRideRequest): Promise<boolean> {
   try {
     const reqRef = doc(db, 'ride_requests', req.id);
